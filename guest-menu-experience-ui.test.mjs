@@ -99,12 +99,14 @@ test("search and categories remain client-side and expose clear empty states", (
   assert.match(menuView, /Try again/)
 })
 
-test("popular and category discovery rows use real items without fake favourites", () => {
+test("popular and category discovery rows use real items with local saved-meal controls", () => {
   assert.match(menuView, /Most ordered this week/)
   assert.match(menuView, /popularItems\.slice\(0, 8\)/)
   assert.match(menuView, /w-\[54vw\] min-w-\[172px\] max-w-\[232px\]/)
   assert.match(menuView, /categoryItems\.length > 4/)
-  assert.doesNotMatch(menuView + menuCard, /Heart|favorite|favourite/i)
+  assert.match(menuCard, /onToggleSaved/)
+  assert.match(menuCard, /aria-pressed=\{isSaved\}/)
+  assert.match(menuCard, /Save \$\{item\.name\} to saved meals/)
 })
 
 test("cards expose canonical availability and accessible 44px quantity controls", () => {
@@ -115,6 +117,8 @@ test("cards expose canonical availability and accessible 44px quantity controls"
   assert.match(menuCard, /`Add \$\{item\.name\} to order`/)
   assert.match(menuCard, /`Ordering is closed for \$\{item\.name\}`/)
   assert.match(menuCard, /h-11 w-11/)
+  assert.match(menuCard, /h-\[35px\] w-\[35px\]/)
+  assert.match(menuCard, /before:-inset-\[4\.5px\]/)
   assert.match(detailSheet, /Increase \$\{item\.name\} quantity/)
   assert.match(detailSheet, /Decrease \$\{item\.name\} quantity/)
   assert.doesNotMatch(menuCard, /Unlimited/)
@@ -135,5 +139,6 @@ test("cart affordance remains store-driven, persistent, and financially neutral"
   assert.match(cartBar, /formatPrice\(subtotal, currency\)/)
   assert.match(cartBar, /\/s\/\$\{servicePointId\}\/order/)
   assert.match(cartBar, /env\(safe-area-inset-bottom\)/)
+  assert.match(cartBar, /isWaiterMode \? "" : "hidden md:block"/)
   assert.doesNotMatch(cartBar, /tax|fee|discount/i)
 })

@@ -12,7 +12,8 @@ import {
   Lock,
   Search,
   Plus,
-  Smartphone
+  Smartphone,
+  RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,6 +23,16 @@ import { ErrorState } from "@/components/shared/ErrorState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Field } from "@/components/forms/Field"
 import { FormNotice } from "@/components/forms/FormNotice"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { apiClient } from "@/lib/axios-config"
 import { useAuthContext } from "@/contexts/AuthContext"
 import { classifyFormApiError, type FormApiError } from "@/lib/forms/api-error"
@@ -191,6 +202,7 @@ function BrandingColorField({
 
 export default function BrandingPage() {
   const [showManagePlan, setShowManagePlan] = useState(false)
+  const [restoreDefaultsOpen, setRestoreDefaultsOpen] = useState(false)
   const { user } = useAuthContext()
   const businessId = user?.businessId
   const [isLoading, setIsLoading] = useState(true)
@@ -264,6 +276,17 @@ export default function BrandingPage() {
       setFormError(apiError)
       toast.error(apiError.message)
     }
+  }
+
+  const handleRestoreDefaultColors = () => {
+    const defaultColors = getBrandingFormDefaultValues()
+    const restoreOptions = { shouldDirty: true, shouldValidate: true }
+
+    setValue("primaryColor", defaultColors.primaryColor, restoreOptions)
+    setValue("secondaryColor", defaultColors.secondaryColor, restoreOptions)
+    setValue("accentColor", defaultColors.accentColor, restoreOptions)
+    setValue("backgroundColor", defaultColors.backgroundColor, restoreOptions)
+    setRestoreDefaultsOpen(false)
   }
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: "logo" | "cover") => {
@@ -494,43 +517,62 @@ export default function BrandingPage() {
               </div>
 
               {/* Colors */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-border">
-                <BrandingColorField
-                  control={control}
-                  name="primaryColor"
-                  label="Primary Color"
-                  pickerLabel="Choose primary color"
-                  inputLabel="Primary color hex value"
-                  description="Used for primary buttons, active states, and highlights."
-                  error={errors.primaryColor?.message}
-                />
-                <BrandingColorField
-                  control={control}
-                  name="secondaryColor"
-                  label="Secondary Color"
-                  pickerLabel="Choose secondary color"
-                  inputLabel="Secondary color hex value"
-                  description="Used for dark elements, badges, and secondary buttons."
-                  error={errors.secondaryColor?.message}
-                />
-                <BrandingColorField
-                  control={control}
-                  name="accentColor"
-                  label="Accent Color"
-                  pickerLabel="Choose accent color"
-                  inputLabel="Accent color hex value"
-                  description="Used for subtle highlights and secondary elements."
-                  error={errors.accentColor?.message}
-                />
-                <BrandingColorField
-                  control={control}
-                  name="backgroundColor"
-                  label="Background Color"
-                  pickerLabel="Choose background color"
-                  inputLabel="Background color hex value"
-                  description="Main background color across your guest-facing experience."
-                  error={errors.backgroundColor?.message}
-                />
+              <div className="space-y-5 border-t border-border pt-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-foreground">Brand Colors</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">Set the colors used across your guest-facing experience.</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2 rounded-xl font-bold sm:w-auto"
+                    disabled={isLoading || isSubmitting || isBasicPlan}
+                    onClick={() => setRestoreDefaultsOpen(true)}
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Restore Default Colors
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <BrandingColorField
+                    control={control}
+                    name="primaryColor"
+                    label="Primary Color"
+                    pickerLabel="Choose primary color"
+                    inputLabel="Primary color hex value"
+                    description="Used for primary buttons, active states, and highlights."
+                    error={errors.primaryColor?.message}
+                  />
+                  <BrandingColorField
+                    control={control}
+                    name="secondaryColor"
+                    label="Secondary Color"
+                    pickerLabel="Choose secondary color"
+                    inputLabel="Secondary color hex value"
+                    description="Used for dark elements, badges, and secondary buttons."
+                    error={errors.secondaryColor?.message}
+                  />
+                  <BrandingColorField
+                    control={control}
+                    name="accentColor"
+                    label="Accent Color"
+                    pickerLabel="Choose accent color"
+                    inputLabel="Accent color hex value"
+                    description="Used for subtle highlights and secondary elements."
+                    error={errors.accentColor?.message}
+                  />
+                  <BrandingColorField
+                    control={control}
+                    name="backgroundColor"
+                    label="Background Color"
+                    pickerLabel="Choose background color"
+                    inputLabel="Background color hex value"
+                    description="Main background color across your guest-facing experience."
+                    error={errors.backgroundColor?.message}
+                  />
+                </div>
               </div>
 
               {/* Remove Chillow Branding */}
@@ -571,6 +613,23 @@ export default function BrandingPage() {
         </div>
         
       </div>
+      <AlertDialog open={restoreDefaultsOpen} onOpenChange={setRestoreDefaultsOpen}>
+        <AlertDialogContent className="rounded-2xl sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore Chillow default colors?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This restores your primary, secondary, accent, and background colors. Your logo, storefront cover, custom-branding settings, and all other preferences stay unchanged. Save Changes to apply the restored colors.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
+            <AlertDialogAction type="button" onClick={handleRestoreDefaultColors} className="gap-2">
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Restore Colors
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ManagePlanModal open={showManagePlan} onOpenChange={setShowManagePlan} onSuccess={() => window.location.reload()} />
     </form>
   )

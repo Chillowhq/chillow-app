@@ -508,7 +508,7 @@ export default function OrderEtaWidget() {
           onOpen={expandWidget}
           layoutKey="multiple"
           ariaLabel={`Open ${visibleOrders.length} active orders. Drag to reposition.`}
-          className="flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 px-4 py-3 shadow-2xl backdrop-blur-xl transition hover:scale-105 active:scale-95 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)]"
+          className="flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 px-4 py-3 shadow-2xl backdrop-blur-xl transition-[box-shadow,border-color,background-color] hover:shadow-[0_16px_36px_rgba(15,23,42,.22)] active:opacity-90 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)]"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand-muted,var(--primary))] text-[var(--brand-primary,var(--color-primary))]">
             <Utensils className="h-4 w-4" />
@@ -536,9 +536,11 @@ export default function OrderEtaWidget() {
     return (
       <DraggableOrderEtaButton
         onOpen={expandWidget}
-        layoutKey="single"
+        // A status change can change the compact button's width. Reapply the
+        // saved edge-relative coordinates after that layout change.
+        layoutKey={`single:${order.status}`}
         ariaLabel="Open your active order. Drag to reposition."
-        className={`flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 pr-5 pl-2 py-2 shadow-2xl backdrop-blur-xl transition hover:scale-105 active:scale-95 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)] ${copy.isReady ? "motion-safe:animate-bounce border-green-500/30 dark:border-green-500/30" : ""}`}
+        className={`flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 pr-5 pl-2 py-2 shadow-2xl backdrop-blur-xl transition-[box-shadow,border-color,background-color] hover:shadow-[0_16px_36px_rgba(15,23,42,.22)] active:opacity-90 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)] ${copy.isReady ? "border-green-500/30 dark:border-green-500/30" : ""}`}
       >
         <div className="relative h-10 w-10 shrink-0">
           <svg className="h-full w-full -rotate-90 transform" viewBox="0 0 100 100">

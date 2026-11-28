@@ -1,6 +1,6 @@
 "use client"
 
-import { Minus, Plus } from "lucide-react"
+import { Heart, Minus, Plus } from "lucide-react"
 import Image from "next/image"
 import type { MenuItem } from "@/app/owner/menu/page"
 import { useCartStore } from "@/store/cart-store"
@@ -13,6 +13,8 @@ interface MenuCardProps {
   onClick: () => void
   showCategory?: boolean
   isBusinessOpen?: boolean
+  isSaved?: boolean
+  onToggleSaved?: () => void
 }
 
 function getAvailableQuantity(item: MenuItem) {
@@ -26,6 +28,8 @@ export default function MenuCard({
   onClick,
   showCategory = false,
   isBusinessOpen = true,
+  isSaved = false,
+  onToggleSaved,
 }: MenuCardProps) {
   const items = useCartStore((state) => state.items)
   const addItem = useCartStore((state) => state.addItem)
@@ -111,6 +115,25 @@ export default function MenuCard({
         </span>
       </button>
 
+      {onToggleSaved && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleSaved()
+          }}
+          aria-pressed={isSaved}
+          aria-label={isSaved ? `Remove ${item.name} from saved meals` : `Save ${item.name} to saved meals`}
+          className={`absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 ${
+            isSaved
+              ? "border-[var(--brand-primary,#EA601A)] bg-[var(--brand-primary,#EA601A)] text-[var(--brand-text-on-brand,white)]"
+              : "border-white/60 bg-background/90 text-foreground hover:bg-background"
+          }`}
+        >
+          <Heart className="h-5 w-5" fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
+      )}
+
       <div className="absolute bottom-3 right-3 z-20" role="group" aria-label={`${item.name} quantity`}>
         {quantity === 0 ? (
           <button
@@ -128,23 +151,23 @@ export default function MenuCard({
             <button
               type="button"
               onClick={() => removeItem(item.id!)}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95 motion-reduce:transition-none"
+              className="relative flex h-[35px] w-[35px] items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95 before:absolute before:-inset-[4.5px] before:content-[''] motion-reduce:transition-none"
               aria-label={`Remove one ${item.name} from order`}
             >
-              <Minus className="h-5 w-5" aria-hidden="true" />
+              <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
-            <span className="w-7 text-center text-sm font-black tabular-nums text-foreground" aria-live="polite">
+            <span className="w-7 text-center text-[11px] font-black tabular-nums text-foreground" aria-live="polite">
               {quantity}
             </span>
             <button
               type="button"
               onClick={handleQuickAdd}
               disabled={!canAdd}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--brand-text-on-brand,white)] transition hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground motion-reduce:transition-none"
+              className="relative flex h-[35px] w-[35px] items-center justify-center rounded-full text-[var(--brand-text-on-brand,white)] transition hover:brightness-110 active:scale-95 before:absolute before:-inset-[4.5px] before:content-[''] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground motion-reduce:transition-none"
               style={canAdd ? { backgroundColor: "var(--brand-primary, #EA601A)" } : undefined}
               aria-label={isBusinessOpen ? `Add one more ${item.name} to order` : `Ordering is closed for ${item.name}`}
             >
-              <Plus className="h-5 w-5" aria-hidden="true" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}

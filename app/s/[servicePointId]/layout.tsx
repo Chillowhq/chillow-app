@@ -1,6 +1,7 @@
 "use client"
 
 import { ReactNode } from "react"
+import GuestBottomNavigation from "@/components/guest-bottom-navigation"
 import MenuButton from "@/components/menu-button"
 import OrderEtaWidget from "@/components/order-eta-widget"
 import { CustomerGuestRealtimeProvider } from "@/components/providers/customer-guest-realtime-provider"
@@ -10,7 +11,7 @@ export default function TableLayout({ children }: { children: ReactNode }) {
   return (
     <CustomerThemeProvider>
       <CustomerGuestRealtimeProvider>
-        {children}
+        <GuestBottomNavigation>{children}</GuestBottomNavigation>
         <OrderEtaWidget />
         <MenuButton />
       </CustomerGuestRealtimeProvider>

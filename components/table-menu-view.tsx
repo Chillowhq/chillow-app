@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ChevronRight, Clock, Flame, Search, UtensilsCrossed, X } from "lucide-react"
+import Link from "next/link"
+import { ChevronRight, Clock, Flame, Heart, Search, UtensilsCrossed, X } from "lucide-react"
 import type { MenuItem } from "@/app/owner/menu/page"
 import CartBar from "@/components/cart-bar"
 import CategoryTabs from "@/components/category-tabs"
@@ -22,7 +23,9 @@ import {
   saveTableToken,
 } from "@/lib/guest-session"
 import { getNextOpening, isRestaurantOpen } from "@/lib/operating-hours"
+import { getTableMenuUrl } from "@/lib/customer-routes"
 import { useCartStore } from "@/store/cart-store"
+import { useSavedMenuItems } from "@/hooks/use-saved-menu-items"
 
 interface TableMenuViewProps {
   businessId: string
@@ -31,6 +34,7 @@ interface TableMenuViewProps {
   servicePointLabel?: string | null
   servicePointQrCode?: string | null
   isWaiterMode?: boolean
+  view?: "menu" | "saved"
 }
 
 function normalizeMenuItem(item: MenuItem & { imageUrl?: string; _id?: string }): MenuItem {
@@ -52,6 +56,7 @@ export default function TableMenuView({
   sessionToken,
   servicePointLabel,
   isWaiterMode = false,
+  view = "menu",
 }: TableMenuViewProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState("all")
@@ -69,6 +74,8 @@ export default function TableMenuView({
   const ensureCartContext = useCartStore((state) => state.ensureContext)
   const { useBranding, branding } = useCustomerTheme()
   const { refreshGuestVisit } = useCustomerGuestRealtime()
+  const { savedItemIds, isSavedMenuItem, toggleSavedMenuItem } = useSavedMenuItems(businessId)
+  const isSavedView = view === "saved"
 
   const fetchData = useCallback(async () => {
     setIsLoading(true)
@@ -190,6 +197,10 @@ export default function TableMenuView({
     }
     return groups
   }, [menuItems])
+  const savedItems = useMemo(
+    () => menuItems.filter((item) => Boolean(item.id) && savedItemIds.includes(item.id!)),
+    [menuItems, savedItemIds],
+  )
 
   const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const subtotal = cartItems.reduce(
@@ -248,7 +259,7 @@ export default function TableMenuView({
         className={`min-h-screen overflow-x-hidden ${itemCount > 0 ? "pb-36" : "pb-24"}`}
         style={{ backgroundColor: "var(--brand-background, hsl(var(--background)))" }}
       >
-        {!isQrOrderingDisabled && (
+        {!isSavedView && !isQrOrderingDisabled && (
           <FeaturedSwiper
             items={menuItems}
             currency={restaurant?.currency}
@@ -258,7 +269,7 @@ export default function TableMenuView({
 
         <div
           className={`relative z-20 bg-background ${
-            isQrOrderingDisabled
+            isQrOrderingDisabled || isSavedView
               ? "pt-[max(1rem,env(safe-area-inset-top))]"
               : "-mt-8 rounded-t-[2.75rem] pt-1 shadow-[0_-18px_42px_-30px_rgba(15,23,42,.5)]"
           }`}
@@ -272,7 +283,7 @@ export default function TableMenuView({
             isOpen={isOpen}
           />
 
-          {!isWaiterMode && callWaiterEnabled && isOpen && (
+          {!isSavedView && !isWaiterMode && callWaiterEnabled && isOpen && (
             <GuestWaitstaffRequestCard
               servicePointId={servicePointId}
               servicePointLabel={displayServicePoint}
@@ -306,7 +317,7 @@ export default function TableMenuView({
             </div>
           )}
 
-          {!isQrOrderingDisabled && (
+          {!isSavedView && !isQrOrderingDisabled && (
             <div
               className="mx-auto max-w-5xl pb-5"
               style={{
@@ -342,7 +353,59 @@ export default function TableMenuView({
           )}
         </div>
 
-        {isQrOrderingDisabled ? (
+        {isSavedView ? (
+          <section
+            className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12"
+            aria-labelledby="saved-meals-heading"
+            data-testid="saved-meals-view"
+          >
+            <div className="mb-6 flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,#EA601A)]">
+                <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
+              </span>
+              <div>
+                <h1 id="saved-meals-heading" className="text-2xl font-black text-foreground sm:text-3xl">
+                  Saved meals
+                </h1>
+                <p className="mt-1 text-sm font-medium text-muted-foreground">
+                  Your saved meals from this business.
+                </p>
+              </div>
+            </div>
+
+            {savedItems.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+                {savedItems.map((item) => (
+                  <MenuCard
+                    key={item.id}
+                    item={item}
+                    currency={restaurant?.currency}
+                    onClick={() => openItem(item)}
+                    isBusinessOpen={isOpen}
+                    isSaved={isSavedMenuItem(item.id)}
+                    onToggleSaved={() => toggleSavedMenuItem(item.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[2rem] border border-border bg-card px-6 py-14 text-center shadow-sm">
+                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-secondary">
+                  <Heart className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
+                </div>
+                <h2 className="text-xl font-black text-foreground">No saved meals yet</h2>
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                  Tap the heart on any menu item to save it here for this business.
+                </p>
+                <Link
+                  href={getTableMenuUrl(servicePointId, businessId)}
+                  className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--brand-primary,#EA601A)] px-5 text-sm font-bold text-[var(--brand-text-on-brand,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2"
+                >
+                  Browse menu
+                </Link>
+              </div>
+            )}
+          </section>
+        ) : isQrOrderingDisabled ? (
           <section className="mx-auto flex w-full max-w-3xl flex-col items-center justify-center px-4 py-12 text-center sm:py-20">
             <div className="w-full rounded-[2rem] border border-border bg-card p-8 shadow-lg sm:p-14">
               <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-secondary">
@@ -427,6 +490,8 @@ export default function TableMenuView({
                               onClick={() => openItem(item)}
                               showCategory
                               isBusinessOpen={isOpen}
+                              isSaved={isSavedMenuItem(item.id)}
+                              onToggleSaved={isWaiterMode ? undefined : () => toggleSavedMenuItem(item.id)}
                             />
                           </div>
                         ))}
@@ -473,6 +538,8 @@ export default function TableMenuView({
                                   currency={restaurant?.currency}
                                   onClick={() => openItem(item)}
                                   isBusinessOpen={isOpen}
+                                  isSaved={isSavedMenuItem(item.id)}
+                                  onToggleSaved={isWaiterMode ? undefined : () => toggleSavedMenuItem(item.id)}
                                 />
                               </div>
                             ))}
@@ -504,6 +571,8 @@ export default function TableMenuView({
                         onClick={() => openItem(item)}
                         showCategory={Boolean(normalizedSearch)}
                         isBusinessOpen={isOpen}
+                        isSaved={isSavedMenuItem(item.id)}
+                        onToggleSaved={isWaiterMode ? undefined : () => toggleSavedMenuItem(item.id)}
                       />
                     ))}
                   </div>

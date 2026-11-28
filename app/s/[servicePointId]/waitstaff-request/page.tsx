@@ -10,8 +10,6 @@ import {
   UserCheck,
   QrCode,
 } from "lucide-react"
-import { getTableMenuUrl } from "@/lib/customer-routes"
-import { getBusinessId } from "@/lib/business-info"
 import { useCustomerGuestRealtime } from "@/components/providers/customer-guest-realtime-provider"
 import {
   DEFAULT_WAITSTAFF_REQUEST_REASON,
@@ -32,7 +30,6 @@ export default function WaiterRequestPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const rawTableId = params.servicePointId as string
-  const activeBusinessId = getBusinessId()
   const servicePointLabel = useMemo(
     () => normalizeTableNumber(rawTableId || ""),
     [rawTableId],
@@ -138,12 +135,6 @@ export default function WaiterRequestPage() {
               <span className="text-[11px] font-bold text-center leading-tight">
                 Scan<br />QR Code
               </span>
-            </button>
-            <button
-              onClick={() => router.push(getTableMenuUrl(rawTableId, activeBusinessId))}
-              className="w-full py-3 px-6 rounded-2xl border border-border text-foreground hover:bg-secondary transition-colors duration-200 font-medium"
-            >
-              Back to Menu
             </button>
           </div>
         </div>
@@ -282,12 +273,6 @@ export default function WaiterRequestPage() {
               </button>
             </div>
 
-            <button
-              onClick={() => router.push(getTableMenuUrl(rawTableId, activeBusinessId))}
-              className="w-full py-3 px-6 rounded-2xl border border-border text-foreground hover:bg-secondary transition-colors duration-200 font-medium"
-            >
-              Back to Menu
-            </button>
           </div>
         </div>
       )}

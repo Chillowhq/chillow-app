@@ -169,4 +169,8 @@ test("customer surfaces consume the shared presentation and delayed-order waiter
   assert.match(widget, /encodeURIComponent\("Delayed order"\)/)
   assert.match(widget, />\s*CALL WAITER\s*</)
   assert.ok(widget.indexOf("CALL WAITER") < widget.indexOf("View Order Details"))
+  assert.match(widget, /layoutKey=\{`single:\$\{order\.status\}`\}/)
+  assert.doesNotMatch(widget, /motion-safe:animate-bounce/)
+  assert.doesNotMatch(widget, /hover:scale-105/)
+  assert.match(widget, /transition-\[box-shadow,border-color,background-color\]/)
 })

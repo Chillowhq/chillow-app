@@ -55,7 +55,7 @@ export default function CartBar({
 
   return (
     <div
-      className="fixed inset-x-0 z-40 px-4"
+      className={`fixed inset-x-0 z-40 px-4 ${isWaiterMode ? "" : "hidden md:block"}`}
       style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
     >
       <div className="mx-auto max-w-lg">
