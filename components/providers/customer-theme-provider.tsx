@@ -1,10 +1,8 @@
 "use client"
 
-import React, { ReactNode, useEffect, useState, useMemo } from "react"
-import { usePathname, useSearchParams } from "next/navigation"
-import { apiClient } from "@/lib/axios-config"
-import { getBusinessId } from "@/lib/business-info"
-import { saveBusinessId } from "@/lib/guest-session"
+import React, { ReactNode, useMemo } from "react"
+import { usePathname } from "next/navigation"
+import { GuestPublicConfigProvider, usePublicBusinessConfig } from "./guest-public-config-provider"
 import { CustomerRouteSkeleton } from "@/components/customer-loading-skeletons"
 
 export const CustomerThemeContext = React.createContext<{
@@ -23,55 +21,14 @@ interface CustomerThemeProviderProps {
 }
 
 export function CustomerThemeProvider({ children, businessId: propBusinessId }: CustomerThemeProviderProps) {
-  const searchParams = useSearchParams()
+  return <GuestPublicConfigProvider businessId={propBusinessId}><CustomerTheme>{children}</CustomerTheme></GuestPublicConfigProvider>
+}
+
+function CustomerTheme({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  
-  const [branding, setBranding] = useState<any>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [useBranding, setUseBranding] = useState(false)
-
-  useEffect(() => {
-    const initTheme = async () => {
-      try {
-        // 1. Resolve Business ID: prop > URL > SessionStorage > Env
-        const urlBusinessId = searchParams.get("businessId")
-        const resolvedBusinessId = propBusinessId || urlBusinessId || getBusinessId()
-        
-        if (!resolvedBusinessId) {
-          console.warn("[CustomerThemeProvider] No businessId found for theme.")
-          setIsLoading(false)
-          return
-        }
-
-        // Persist it if it came from URL so direct refreshes on /order work
-        if (urlBusinessId) {
-          saveBusinessId(urlBusinessId)
-        }
-        // Also persist prop-provided businessId for child pages
-        if (propBusinessId) {
-          saveBusinessId(propBusinessId)
-        }
-
-        // 2. Fetch Branding Config
-        const res = await apiClient.get(`/public/business-config?businessId=${resolvedBusinessId}`)
-        const restaurantData = res.data
-        
-        const brandingAccess = restaurantData?.brandingAccess
-        const brandingConfig = restaurantData?.branding
-        
-        if (brandingAccess?.canUseBranding && brandingConfig?.enabled) {
-          setBranding(brandingConfig)
-          setUseBranding(true)
-        }
-      } catch (err) {
-        console.error("[CustomerThemeProvider] Failed to load branding:", err)
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
-    initTheme()
-  }, [searchParams, propBusinessId])
+  const { data, loading: isLoading } = usePublicBusinessConfig()
+  const useBranding = Boolean(data?.brandingAccess?.canUseBranding && data?.branding?.enabled)
+  const branding = useBranding ? data.branding : null
 
   // Compute CSS Variables
   const themeVars = useMemo(() => {

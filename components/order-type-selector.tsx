@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { useCartStore } from "@/store/cart-store"
 import { UtensilsCrossed, Utensils } from "lucide-react"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface OrderTypeSelectorProps {
   dineInEnabled?: boolean
@@ -13,6 +14,7 @@ export default function OrderTypeSelector({
   dineInEnabled,
   takeoutEnabled,
 }: OrderTypeSelectorProps) {
+  const { t } = useGuestTranslation()
   const { orderType, setOrderType } = useCartStore()
 
   // Auto-select if only one option is available
@@ -37,7 +39,7 @@ export default function OrderTypeSelector({
   return (
     <div className="bg-card rounded-xl p-6 border border-border my-8">
       <label className="block text-sm font-semibold text-muted-foreground mb-4 uppercase tracking-wide">
-        Service Type
+        {t("orderOptions.serviceType")}
       </label>
 
       <div className={`grid gap-4 ${dineInEnabled && takeoutEnabled ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -51,8 +53,8 @@ export default function OrderTypeSelector({
               }`}
           >
             <Utensils className={`w-8 h-8 ${orderType === "dine-in" ? "text-[var(--brand-primary,var(--color-primary))]" : "text-muted-foreground"}`} />
-            <span className={`font-semibold mt-3 ${orderType === "dine-in" ? "text-foreground" : "text-muted-foreground"}`}>Dine In</span>
-            <span className="text-xs text-center mt-1 text-muted-foreground">Eat in this venue</span>
+            <span className={`font-semibold mt-3 ${orderType === "dine-in" ? "text-foreground" : "text-muted-foreground"}`}>{t("orderOptions.dineIn")}</span>
+            <span className="text-xs text-center mt-1 text-muted-foreground">{t("orderOptions.dineInDescription")}</span>
             
             {orderType === "dine-in" && <div className="absolute top-2 right-2 w-3 h-3 bg-[var(--brand-primary,var(--color-primary))] rounded-full" />}
           </button>
@@ -68,8 +70,8 @@ export default function OrderTypeSelector({
               }`}
           >
             <UtensilsCrossed className={`w-8 h-8 ${orderType === "takeout" ? "text-[var(--brand-primary,var(--color-primary))]" : "text-muted-foreground"}`} />
-            <span className={`font-semibold mt-3 ${orderType === "takeout" ? "text-foreground" : "text-muted-foreground"}`}>Takeout</span>
-            <span className="text-xs text-center mt-1 text-muted-foreground">Pick up your order</span>
+            <span className={`font-semibold mt-3 ${orderType === "takeout" ? "text-foreground" : "text-muted-foreground"}`}>{t("orderOptions.takeout")}</span>
+            <span className="text-xs text-center mt-1 text-muted-foreground">{t("orderOptions.takeoutDescription")}</span>
             
             {orderType === "takeout" && <div className="absolute top-2 right-2 w-3 h-3 bg-[var(--brand-primary,var(--color-primary))] rounded-full" />}
           </button>

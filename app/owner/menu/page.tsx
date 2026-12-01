@@ -57,6 +57,7 @@ import {
 // API Base URL
 
 export interface MenuItem {
+  localized?: import("@/lib/guest-i18n/menu-content").LocalizedMenuContent
   _id?: string
   id?: string
   businessId: string

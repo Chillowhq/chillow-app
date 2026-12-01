@@ -8,6 +8,7 @@ import { apiClient } from "@/lib/axios-config"
 import { useCartStore } from "@/store/cart-store"
 import { getBusinessId } from "@/lib/business-info"
 import { ensureSessionId, getTableToken } from "@/lib/guest-session"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 interface OrderAgainButtonProps {
   orderId: string
@@ -24,6 +25,7 @@ export default function OrderAgainButton({
   className = "",
   block = false,
 }: OrderAgainButtonProps) {
+  const { t } = useGuestLanguage()
   const router = useRouter()
   const { setItems, clearOrderDetails } = useCartStore()
   const [isLoading, setIsLoading] = useState(false)
@@ -48,7 +50,7 @@ export default function OrderAgainButton({
       const { items, unavailableItems, addedCount } = res.data
 
       if (addedCount === 0) {
-        toast.error("None of the items from this order are currently available.")
+        toast.error(t("orders.orderAgainError"))
         return
       }
 
@@ -58,23 +60,16 @@ export default function OrderAgainButton({
 
       // Show summary toast
       if (unavailableItems && unavailableItems.length > 0) {
-        toast.warning(
-          `${addedCount} ${addedCount === 1 ? "item" : "items"} added to cart. ` +
-          `${unavailableItems.length} ${unavailableItems.length === 1 ? "item is" : "items are"} no longer available: ` +
-          unavailableItems.join(", "),
-          { duration: 6000 }
-        )
+        toast.warning(t("orders.orderAgainSuccess"), { duration: 6000 })
       } else {
-        toast.success(
-          `${addedCount} ${addedCount === 1 ? "item" : "items"} added to cart!`
-        )
+        toast.success(t("orders.orderAgainSuccess"))
       }
 
       // Navigate to the cart / order review page
       router.push(`/s/${servicePointId}/order`)
     } catch (err: any) {
       console.error("[OrderAgain] Failed:", err)
-      toast.error(err?.response?.data?.error || "Failed to load order. Please try again.")
+      toast.error(t("orders.orderAgainError"))
     } finally {
       setIsLoading(false)
     }
@@ -92,14 +87,14 @@ export default function OrderAgainButton({
       onClick={handleOrderAgain}
       disabled={isLoading}
       className={styles}
-      aria-label="Order Again"
+      aria-label={t("orders.orderAgain")}
     >
       {isLoading ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
       ) : (
         <RefreshCw className="w-3.5 h-3.5" />
       )}
-      {isLoading ? "Loading…" : "Order Again"}
+      {isLoading ? t("orders.orderingAgain") : t("orders.orderAgain")}
     </button>
   )
 }

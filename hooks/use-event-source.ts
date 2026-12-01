@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useOptionalGuestEventSource } from "@/components/providers/guest-event-source-provider"
+import { isGuestEventUrl, resolveEventSourceUrl } from "@/lib/guest-event-source"
 
 /**
  * useEventSource hook
@@ -15,6 +17,8 @@ export function useEventSource(
         recoverOnVisibility?: boolean
     }
 ) {
+    const sharedTransport = useOptionalGuestEventSource()
+    const subscriptionRef = useRef<{ unsubscribe: () => void; update: () => void } | null>(null)
     const eventSourceRef = useRef<EventSource | null>(null)
     const handlersRef = useRef(handlers)
     const optionsRef = useRef(options)
@@ -24,6 +28,7 @@ export function useEventSource(
     // Keep handlers up to date without triggering reconnection
     useEffect(() => {
         handlersRef.current = handlers
+        subscriptionRef.current?.update()
     }, [handlers])
 
     useEffect(() => {
@@ -32,6 +37,20 @@ export function useEventSource(
 
     useEffect(() => {
         if (!url) return
+
+        if (sharedTransport && isGuestEventUrl(url)) {
+            const absoluteUrl = resolveEventSourceUrl(url)
+            const subscription = sharedTransport.subscribe(absoluteUrl, {
+                handlers: () => handlersRef.current,
+                options: () => optionsRef.current,
+                connected: setIsConnected,
+            })
+            subscriptionRef.current = subscription
+            return () => {
+                subscription.unsubscribe()
+                if (subscriptionRef.current === subscription) subscriptionRef.current = null
+            }
+        }
 
         const connect = () => {
             // Close existing if any
@@ -60,8 +79,11 @@ export function useEventSource(
                 optionsRef.current?.onReconnect?.()
             }
 
-            es.onerror = (err) => {
-                console.error(`[SSE] Connection error: ${url}`, err)
+            es.onerror = () => {
+                // Transport interruptions recover through native EventSource.
+                // Do not turn a recoverable disconnect into a Next dev error
+                // overlay or log the guest token embedded in the stream URL.
+                console.warn("[SSE] Connection interrupted; reconnecting.")
                 setIsConnected(false)
                 // Native EventSource will automatically try to reconnect.
             }
@@ -104,10 +126,10 @@ export function useEventSource(
             setIsConnected(false)
             hasConnectedOnce.current = false
         }
-    }, [url])
+    }, [url, sharedTransport])
 
     return {
         isConnected,
-        close: () => eventSourceRef.current?.close(),
+        close: () => subscriptionRef.current ? subscriptionRef.current.unsubscribe() : eventSourceRef.current?.close(),
     }
 }

@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Globe,
+  Languages,
   Upload,
   ExternalLink,
   CheckCircle2,
@@ -33,6 +34,7 @@ import { getVenueIdentityLabel } from "@/lib/venue-identity"
 import { useAuthGuard } from "@/hooks/use-auth-guard"
 import { hasManagementArea, MANAGEMENT_ACCESS_AREAS, MANAGER_PERMISSIONS } from "@/lib/manager-permissions"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useSetupProgress } from "@/contexts/SetupProgressContext"
 import { useServicePointTerm } from "@/contexts/BusinessContext"
 import { PASSWORD_POLICY_MESSAGE, validateNewPassword } from "@/lib/password-policy"
@@ -179,6 +181,7 @@ const settingsTabs: Array<{ id: SettingsTab; label: string; icon: typeof Store }
 ]
 
 const SETTINGS_MANAGEMENT_ROLES = ["owner", "co_owner", "manager"]
+const menuLanguageNames = new Intl.DisplayNames(["en"], { type: "language" })
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuthGuard({
@@ -289,6 +292,7 @@ export default function SettingsPage() {
   })
 
   const [publicReservationModesDirty, setPublicReservationModesDirty] = useState(false)
+  const [menuLanguage, setMenuLanguage] = useState<{ value: string | null; options: string[] }>({ value: null, options: [] })
   const [tipsEnabled, setTipsEnabled] = useState(false)
 
   // State for Section E: Table & QR Preferences (Local for now)
@@ -311,6 +315,12 @@ export default function SettingsPage() {
       setIsLoading(true)
       const res = await apiClient.get(`/business/settings?businessId=${businessId}`)
       const data = res.data
+      setMenuLanguage({
+        value: data.menuSourceLanguage ?? null,
+        options: Array.isArray(data.menuSourceLanguages)
+          ? data.menuSourceLanguages.filter((code: unknown): code is string => typeof code === "string" && /^[a-z]{2,3}$/.test(code))
+          : [],
+      })
 
       setProfile({
         name: data.name || "",
@@ -457,11 +467,15 @@ export default function SettingsPage() {
       setIsSaving(true)
       // 1. Save owner-only identity/profile fields.
       if (!isManager) {
-        await apiClient.patch("/business/settings", {
+        const response = await apiClient.patch("/business/settings", {
           businessId,
           ...profile,
+          ...(menuLanguage.options.length > 0 ? { menuSourceLanguage: menuLanguage.value } : {}),
           hotelSettings
         })
+        if (Object.hasOwn(response.data, "menuSourceLanguage")) {
+          setMenuLanguage(previous => ({ ...previous, value: response.data.menuSourceLanguage }))
+        }
       }
 
       const didChangeFoodService = isHotel && foodServiceEnabled !== savedFoodServiceEnabled
@@ -679,7 +693,7 @@ export default function SettingsPage() {
           {activeTab !== "property-profile" && (
             <Button
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isLoading}
               className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl font-bold gap-2"
             >
               {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
@@ -1399,6 +1413,35 @@ export default function SettingsPage() {
 
           {activeTab === "preferences" && (
             <>
+              {!isManager && hasFoodService && (
+                <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm" aria-labelledby="menu-language-heading">
+                  <div className="flex items-center gap-3 border-b border-border bg-secondary/30 p-5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <Languages className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <h2 id="menu-language-heading" className="text-lg font-black text-foreground">Menu Language</h2>
+                  </div>
+                  <div className="space-y-3 p-6">
+                    <label id="menu-source-language-label" htmlFor="menu-source-language" className="block text-sm font-bold text-foreground">Original menu language</label>
+                    <Select
+                      value={menuLanguage.value ?? ""}
+                      onValueChange={value => setMenuLanguage(previous => ({ ...previous, value }))}
+                      disabled={isSaving || menuLanguage.options.length === 0}
+                    >
+                      <SelectTrigger id="menu-source-language" aria-labelledby="menu-source-language-label" aria-describedby="menu-source-language-help" className="min-h-11 w-full rounded-xl sm:max-w-sm">
+                        <SelectValue placeholder="Select a language" />
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="start" collisionPadding={16} className="max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] rounded-xl">
+                        {menuLanguage.options.map(code => (
+                          <SelectItem key={code} value={code} className="min-h-11 cursor-pointer rounded-lg">{menuLanguageNames.of(code) || code}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p id="menu-source-language-help" className="max-w-prose text-sm leading-relaxed text-muted-foreground">Select the language in which your menu descriptions are written. Chillow uses this to translate descriptions for guests. Dish names always remain unchanged.</p>
+                    {menuLanguage.options.length === 0 && <p role="status" className="text-sm text-muted-foreground">Menu language options are unavailable. Reload settings to try again.</p>}
+                  </div>
+                </section>
+              )}
               {/* Section C — Ordering Preferences */}
               <section className="bg-card rounded-[1.5rem] border border-border overflow-hidden shadow-sm">
                 <div className="p-5 border-b border-border bg-secondary/30 flex items-center gap-3">

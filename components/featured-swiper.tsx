@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import Image from "next/image"
 import type { MenuItem } from "@/app/owner/menu/page"
-import { formatPrice } from "@/lib/localization"
 import { getMenuImageSrc, setFallbackMenuImage } from "@/lib/menu-image"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
+import { getMenuItemDisplay } from "@/lib/guest-i18n/menu-content"
 
 interface FeaturedSwiperProps {
   items: MenuItem[]
@@ -26,6 +27,7 @@ export default function FeaturedSwiper({
   currency = "USD",
   onItemClick,
 }: FeaturedSwiperProps) {
+  const { formatPrice, t, language } = useGuestTranslation()
   const [currentSlide, setCurrentSlide] = useState(0)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [isPointerActive, setIsPointerActive] = useState(false)
@@ -120,7 +122,7 @@ export default function FeaturedSwiper({
     <section
       className="relative w-full touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary,#EA601A)]"
       aria-roledescription="carousel"
-      aria-label="Featured menu items"
+      aria-label={t("menu.featured")}
       tabIndex={0}
       onFocusCapture={resetAutoplayAfterInteraction}
       onKeyDown={(event) => {
@@ -169,6 +171,7 @@ export default function FeaturedSwiper({
     >
       <div className="relative h-[23rem] overflow-hidden bg-muted shadow-[0_20px_60px_-26px_rgba(0,0,0,0.45)] min-[390px]:h-[24rem] sm:h-[29rem] lg:mx-auto lg:mt-5 lg:h-[32rem] lg:max-w-6xl lg:rounded-[2rem]">
         {featuredItems.map((item, index) => {
+          const display = getMenuItemDisplay(item, language)
           const availableQuantity = getAvailableQuantity(item)
           const threshold = item.inventory?.lowStockThreshold ?? item.lowStockThreshold ?? 5
           const isLowStock =
@@ -221,38 +224,39 @@ export default function FeaturedSwiper({
                 }}
                 tabIndex={index === currentSlide ? 0 : -1}
                 className="relative z-20 flex h-full w-full flex-col justify-center px-12 pb-20 pt-[max(2rem,env(safe-area-inset-top))] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:px-20 sm:pb-24 lg:px-24"
-                aria-label={`View details for ${item.name}`}
+                aria-label={t("menu.detailsFor", { name: item.name })}
               >
                 <span className="max-w-sm space-y-3.5 sm:max-w-lg">
                   <span className="flex flex-wrap items-center gap-2.5">
                     <span
+                      lang={display.categoryLang}
                       className="inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-black uppercase tracking-wider text-[var(--brand-text-on-brand,white)] shadow-sm"
                       style={{
                         background:
                           "linear-gradient(135deg, var(--brand-gradient-from, #EA601A), var(--brand-gradient-to, #ff8c42))",
                       }}
                     >
-                      {item.category}
+                      {display.category}
                     </span>
                     {!item.isAvailable && (
                       <span className="inline-flex min-h-9 items-center rounded-full bg-red-500 px-3.5 text-xs font-black uppercase tracking-wider text-white shadow-sm">
-                        {isSoldOut ? "Sold out" : "Unavailable"}
+                        {isSoldOut ? t("menu.soldOut") : t("menu.unavailable")}
                       </span>
                     )}
                     {isLowStock && (
                       <span className="inline-flex min-h-9 items-center rounded-full bg-amber-500 px-3.5 text-xs font-black uppercase tracking-wider text-white shadow-sm">
-                        Only {availableQuantity} left
+                        {t("menu.lowStock", { count: availableQuantity })}
                       </span>
                     )}
                   </span>
 
-                  <span className="block text-[clamp(2.25rem,9vw,4rem)] font-black leading-[1.02] tracking-[-0.035em] text-white [text-shadow:0_2px_18px_rgba(0,0,0,.35)]">
+                  <span translate="no" className="block text-[clamp(2.25rem,9vw,4rem)] font-black leading-[1.02] tracking-[-0.035em] text-white [text-shadow:0_2px_18px_rgba(0,0,0,.35)]">
                     {item.name}
                   </span>
 
                   {item.description && (
-                    <span className="line-clamp-2 max-w-md text-sm font-normal leading-snug text-white/90 sm:text-base">
-                      {item.description}
+                    <span lang={display.descriptionLang} className="line-clamp-2 max-w-md text-sm font-normal leading-snug text-white/90 sm:text-base">
+                      {display.description}
                     </span>
                   )}
 
@@ -271,7 +275,7 @@ export default function FeaturedSwiper({
               type="button"
               onClick={previousSlide}
               className="absolute left-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-slate-950/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_10px_28px_-12px_rgba(0,0,0,.8)] backdrop-blur-md transition hover:bg-slate-950/40 active:scale-95 motion-reduce:transition-none sm:left-5"
-              aria-label="Previous featured item"
+              aria-label={t("menu.previousFeatured")}
             >
               <ChevronLeft className="h-7 w-7" strokeWidth={2.25} aria-hidden="true" />
             </button>
@@ -279,21 +283,21 @@ export default function FeaturedSwiper({
               type="button"
               onClick={nextSlide}
               className="absolute right-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/35 bg-slate-950/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_10px_28px_-12px_rgba(0,0,0,.8)] backdrop-blur-md transition hover:bg-slate-950/40 active:scale-95 motion-reduce:transition-none sm:right-5"
-              aria-label="Next featured item"
+              aria-label={t("menu.nextFeatured")}
             >
               <ChevronRight className="h-7 w-7" strokeWidth={2.25} aria-hidden="true" />
             </button>
 
             <div
               className="absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 items-center rounded-full border border-white/15 bg-slate-950/30 px-1.5 shadow-lg backdrop-blur-md sm:bottom-12"
-              aria-label={`Featured item ${currentSlide + 1} of ${featuredItems.length}`}
+              aria-label={t("menu.featuredItem", { current: currentSlide + 1, total: featuredItems.length })}
             >
               {featuredItems.map((item, index) => (
                 <button
                   type="button"
                   key={item.id || item._id || index}
                   onClick={() => goToSlide(index)}
-                  aria-label={`Show featured item ${index + 1}: ${item.name}`}
+                  aria-label={t("menu.showFeatured", { number: index + 1, name: item.name })}
                   aria-current={index === currentSlide ? "true" : undefined}
                   className="flex h-10 w-7 items-center justify-center"
                 >
@@ -310,7 +314,7 @@ export default function FeaturedSwiper({
         )}
 
         <p className="sr-only" aria-live="polite">
-          Featured item {currentSlide + 1} of {featuredItems.length}: {activeItem.name}
+          {t("menu.featuredItem", { current: currentSlide + 1, total: featuredItems.length })}: {activeItem.name}
         </p>
       </div>
     </section>

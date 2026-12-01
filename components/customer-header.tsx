@@ -3,6 +3,7 @@
 import { MapPin } from "lucide-react"
 import Image from "next/image"
 import { useEffect, useState } from "react"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface BrandingConfig {
   enabled?: boolean
@@ -30,6 +31,7 @@ export default function CustomerHeader({
   displayServicePoint = "Service point",
   isOpen,
 }: CustomerHeaderProps) {
+  const { t } = useGuestTranslation()
   const displayName = (useBranding && branding.displayName) || businessName || "Chillow"
   const logoUrl = (useBranding && branding.logoUrl) || businessLogoUrl
   const logoInitials = displayName
@@ -65,7 +67,7 @@ export default function CustomerHeader({
               {logoUrl && !logoFailed ? (
                 <Image
                   src={logoUrl}
-                  alt={`${displayName} logo`}
+                  alt={t("accessibility.logo", { business: displayName })}
                   width={112}
                   height={112}
                   className="h-full w-full rounded-full bg-white object-contain"
@@ -101,7 +103,7 @@ export default function CustomerHeader({
                     aria-hidden="true"
                     className={`h-2.5 w-2.5 rounded-full ${isOpen ? "bg-emerald-500" : "bg-amber-500"}`}
                   />
-                  {isOpen ? "Open" : "Closed"}
+                  {isOpen ? t("common.open") : t("common.closed")}
                 </span>
               )}
             </div>

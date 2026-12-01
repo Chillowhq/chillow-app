@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ClipboardList, Heart, Headphones, ShoppingBasket, UtensilsCrossed } from "lucide-react"
 import { useParams, usePathname } from "next/navigation"
 import { useCartStore } from "@/store/cart-store"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 type GuestBottomNavigationProps = {
   children: ReactNode
@@ -27,14 +28,11 @@ function currentGuestTab(pathname: string, servicePointId: string): GuestTab {
   return "menu"
 }
 
-function itemCountLabel(itemCount: number) {
-  return `${itemCount} ${itemCount === 1 ? "item" : "items"}`
-}
-
 export default function GuestBottomNavigation({ children }: GuestBottomNavigationProps) {
   const pathname = usePathname()
   const params = useParams()
   const servicePointId = params.servicePointId as string | undefined
+  const { t } = useGuestLanguage()
   const itemCount = useCartStore((state) =>
     state.items.reduce((total, item) => total + item.quantity, 0),
   )
@@ -52,11 +50,11 @@ export default function GuestBottomNavigation({ children }: GuestBottomNavigatio
     href: string
     icon: typeof UtensilsCrossed
   }> = [
-    { id: "menu", label: "Menu", href: `${basePath}/menu`, icon: UtensilsCrossed },
-    { id: "saved", label: "Saved", href: `${basePath}/saved`, icon: Heart },
-    { id: "basket", label: "Basket", href: `${basePath}/order`, icon: ShoppingBasket },
-    { id: "orders", label: "Orders", href: `${basePath}/orders`, icon: ClipboardList },
-    { id: "help", label: "Help", href: `${basePath}/waitstaff-request`, icon: Headphones },
+    { id: "menu", label: t("navigation.menu"), href: `${basePath}/menu`, icon: UtensilsCrossed },
+    { id: "saved", label: t("navigation.saved"), href: `${basePath}/saved`, icon: Heart },
+    { id: "basket", label: t("navigation.basket"), href: `${basePath}/order`, icon: ShoppingBasket },
+    { id: "orders", label: t("navigation.orders"), href: `${basePath}/orders`, icon: ClipboardList },
+    { id: "help", label: t("navigation.help"), href: `${basePath}/waitstaff-request`, icon: Headphones },
   ]
 
   return (
@@ -81,7 +79,7 @@ export default function GuestBottomNavigation({ children }: GuestBottomNavigatio
               const isActive = tab.id === activeTab
               const isBasket = tab.id === "basket"
               const label = isBasket && itemCount > 0
-                ? `${tab.label}, ${itemCountLabel(itemCount)}`
+                ? `${tab.label}, ${t("common.items", { count: itemCount })}`
                 : tab.label
 
               return (

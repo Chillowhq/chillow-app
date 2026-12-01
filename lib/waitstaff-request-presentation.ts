@@ -10,6 +10,8 @@ export type MenuWaitstaffDisplayState =
   | "error"
   | "expired"
 
+type Translate = (key: string, values?: Record<string, string | number>) => string
+
 export function resolveMenuWaitstaffDisplayState({
   status,
   isRecovering,
@@ -31,6 +33,7 @@ export function resolveMenuWaitstaffDisplayState({
 }
 
 export function getMenuWaitstaffCopy(
+  t: Translate,
   state: MenuWaitstaffDisplayState,
   acknowledgedByName?: string | null,
   servicePointLabel?: string | null,
@@ -41,55 +44,55 @@ export function getMenuWaitstaffCopy(
   switch (state) {
     case "recovering":
       return {
-        title: "Checking service request",
-        message: "Please wait a moment.",
+        title: t("waitstaff.checking"),
+        message: t("waitstaff.pleaseWait"),
         action: null,
       }
     case "pending":
       return {
-        title: "Waitstaff requested",
-        message: "Someone will be with you shortly.",
+        title: t("waitstaff.requested"),
+        message: t("waitstaff.requestedDescription"),
         action: null,
       }
     case "acknowledged":
       return {
-        title: "Request acknowledged",
+        title: t("waitstaff.acknowledged"),
         message: staffName
-          ? `${staffName} has seen your request.`
-          : "A team member has seen your request.",
+          ? t("waitstaff.acknowledgedBy", { name: staffName })
+          : t("waitstaff.acknowledgedGeneric"),
         action: null,
       }
     case "resolved":
       return {
-        title: "Request completed",
-        message: "Your request has been handled.",
+        title: t("waitstaff.completed"),
+        message: t("waitstaff.completedDescription"),
         action: null,
       }
     case "missed":
       return {
-        title: "Request expired",
-        message: "We couldn't complete the request in time.",
-        action: "Try again",
+        title: t("waitstaff.expired"),
+        message: t("waitstaff.requestExpiredDescription"),
+        action: t("common.retry"),
       }
     case "error":
       return {
-        title: "Couldn't send request",
-        message: "Please check your connection and try again.",
-        action: "Try again",
+        title: t("waitstaff.notSent"),
+        message: t("waitstaff.notSentDescription"),
+        action: t("common.retry"),
       }
     case "expired":
       return {
-        title: "Session expired",
-        message: "Rescan the QR code to request service.",
-        action: "Scan QR code",
+        title: t("waitstaff.sessionExpired"),
+        message: t("waitstaff.sessionExpiredDescription"),
+        action: t("waitstaff.scanQr"),
       }
     default:
       return {
-        title: "Request Waitstaff",
+        title: t("waitstaff.requestWaitstaff"),
         message: locationLabel
-          ? `Get assistance at ${locationLabel}.`
-          : "Get assistance where you are.",
-        action: "Request Waitstaff",
+          ? t("waitstaff.requestAt", { servicePoint: locationLabel })
+          : t("waitstaff.requestHere"),
+        action: t("waitstaff.requestWaitstaff"),
       }
   }
 }

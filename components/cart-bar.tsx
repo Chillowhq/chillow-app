@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { ChevronRight, ShoppingBag } from "lucide-react"
-import { formatPrice } from "@/lib/localization"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface CartBarProps {
   itemCount: number
@@ -21,12 +21,14 @@ export default function CartBar({
   isOpen = true,
   isWaiterMode = false,
 }: CartBarProps) {
+  const { formatPrice, t } = useGuestTranslation()
   const href = isWaiterMode
     ? `/waitstaff/take-order/${servicePointId}/checkout`
     : `/s/${servicePointId}/order`
+  const itemLabel = t("common.items", { count: itemCount })
   const label = isOpen
-    ? `View order, ${itemCount} ${itemCount === 1 ? "item" : "items"}, ${formatPrice(subtotal, currency)}`
-    : `Ordering is closed. ${itemCount} ${itemCount === 1 ? "item" : "items"} in order.`
+    ? t("basket.viewOrderLabel", { count: itemCount, items: itemLabel, total: formatPrice(subtotal, currency) })
+    : t("basket.closedLabel", { count: itemCount, items: itemLabel })
 
   const content = (
     <>
@@ -41,9 +43,9 @@ export default function CartBar({
           </span>
         </span>
         <span className="text-left">
-          <span className="block text-base font-black leading-tight">{isOpen ? "View Order" : "Closed"}</span>
+          <span className="block text-base font-black leading-tight">{isOpen ? t("basket.viewOrder") : t("basket.closed")}</span>
           <span className="block text-xs font-medium text-white/80">
-            {itemCount} {itemCount === 1 ? "item" : "items"} · {formatPrice(subtotal, currency)}
+            {itemLabel} · {formatPrice(subtotal, currency)}
           </span>
         </span>
       </span>

@@ -18,9 +18,11 @@ import { ensureSessionId } from "@/lib/guest-session"
 import { getBusinessId } from "@/lib/business-info"
 import { getTableMenuUrl } from "@/lib/customer-routes"
 import { clearOrderHistory } from "@/lib/order-history-storage"
-import { apiClient } from "@/lib/axios-config"
+import { usePublicBusinessConfig } from "@/components/providers/guest-public-config-provider"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 export default function OrderHistoryPage() {
+  const { t } = useGuestLanguage()
   const router = useRouter()
   const params = useParams()
   const servicePointId = params.servicePointId as string
@@ -28,25 +30,14 @@ export default function OrderHistoryPage() {
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [isClearing, setIsClearing] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
-  const [restaurant, setRestaurant] = useState<any>(null)
+  const { data: restaurant } = usePublicBusinessConfig()
   const [isHistoryEmpty, setIsHistoryEmpty] = useState(true)
 
   // ✅ get sessionId safely in browser
   useEffect(() => {
     const id = ensureSessionId()
     setSessionId(id)
-    fetchSettings()
   }, [])
-
-  const fetchSettings = async () => {
-    try {
-      const rid = getBusinessId()
-      const res = await apiClient.get(`/public/business-config?businessId=${rid}`)
-      setRestaurant(res.data)
-    } catch (err) {
-      console.error("Failed to fetch settings for history page", err)
-    }
-  }
 
   const handleClearHistory = () => {
     if (!sessionId) return
@@ -68,10 +59,10 @@ export default function OrderHistoryPage() {
               className="flex items-center gap-2 text-primary hover:text-primary/80 transition-colors duration-200"
             >
               <ArrowLeft className="w-5 h-5" />
-              <span className="font-medium">Back</span>
+              <span className="font-medium">{t("common.back")}</span>
             </button>
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Order History</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t("orders.history")}</h1>
         </div>
       </header>
 
@@ -92,7 +83,7 @@ export default function OrderHistoryPage() {
               disabled={isClearing}
             >
               <Trash2 className="w-4 h-4 mr-2" />
-              Clear All History
+              {t("orders.clearHistory")}
             </Button>
           </div>
         )}
@@ -101,19 +92,19 @@ export default function OrderHistoryPage() {
       <AlertDialog open={showDialog} onOpenChange={setShowDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear Order History?</AlertDialogTitle>
+            <AlertDialogTitle>{t("orders.clearHistory")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. Historical orders for this business will be hidden on this device.
+              {t("orders.clearHistoryConfirm")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex gap-3">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleClearHistory}
               disabled={isClearing}
               className="bg-red-600 hover:bg-red-700"
             >
-              {isClearing ? "Clearing..." : "Clear History"}
+              {isClearing ? t("common.loading") : t("orders.clearHistory")}
             </AlertDialogAction>
           </div>
         </AlertDialogContent>

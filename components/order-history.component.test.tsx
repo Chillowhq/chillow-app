@@ -66,6 +66,11 @@ vi.mock("framer-motion", () => ({
 }))
 
 import OrderHistory from "./order-history"
+import { GuestLanguageProvider } from "./providers/guest-language-provider"
+
+function renderHistory() {
+  return render(<GuestLanguageProvider><OrderHistory servicePointId="sp-a" /></GuestLanguageProvider>)
+}
 
 function order(index: number) {
   return {
@@ -97,7 +102,7 @@ describe("OrderHistory cursor pagination", () => {
       .mockResolvedValueOnce(page([order(1)], true, "cursor-1"))
       .mockResolvedValueOnce(page([order(2)], false, null))
 
-    render(<OrderHistory servicePointId="sp-a" />)
+    renderHistory()
 
     await screen.findByText("order-1")
     expect(mocks.get).toHaveBeenCalledWith("/orders/history", expect.objectContaining({
@@ -121,27 +126,27 @@ describe("OrderHistory cursor pagination", () => {
       .mockRejectedValueOnce({ response: { data: { message: "Could not load more" } } })
       .mockResolvedValueOnce(page([order(2)], false, null))
 
-    render(<OrderHistory servicePointId="sp-a" />)
+    renderHistory()
     await screen.findByText("order-1")
 
     await user.click(screen.getByRole("button", { name: "Load More Orders" }))
-    await screen.findByText("Could not load more")
+    await screen.findByText("Something went wrong. Please try again.")
     expect(screen.getByText("order-1")).toBeTruthy()
 
-    await user.click(screen.getByRole("button", { name: "Retry" }))
+    await user.click(screen.getByRole("button", { name: "Try again" }))
     await screen.findByText("order-2")
   })
 
   it("updates an existing real-time order instead of duplicating it", async () => {
     mocks.get.mockResolvedValueOnce(page([order(1)], false, null))
-    render(<OrderHistory servicePointId="sp-a" />)
+    renderHistory()
     await screen.findByText("order-1")
 
     mocks.orderUpdated?.({ order: { ...order(1), status: "cancelled" } })
 
     await waitFor(() => {
       expect(screen.getAllByText("order-1")).toHaveLength(1)
-      expect(screen.getByText("Cancelled")).toBeTruthy()
+      expect(screen.getByText("Order cancelled")).toBeTruthy()
     })
   })
 })

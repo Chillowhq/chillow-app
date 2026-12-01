@@ -43,6 +43,7 @@ export function saveTableToken(
     journeyId: journeyId ?? null,
   })
   sessionStorage.setItem(tokenKey(servicePointId), entry)
+  window.dispatchEvent(new Event("qs:guest-visit-changed"))
 }
 
 export function saveJourneyForTable(servicePointId: string, journeyId: string) {
@@ -167,6 +168,7 @@ export function isTableSessionValid(servicePointId: string): boolean {
 export function clearTableToken(servicePointId: string) {
   if (typeof window === "undefined") return
   sessionStorage.removeItem(tokenKey(servicePointId))
+  window.dispatchEvent(new Event("qs:guest-visit-changed"))
 }
 
 export function clearDeviceSession() {

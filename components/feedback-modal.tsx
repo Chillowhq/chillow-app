@@ -20,6 +20,7 @@ import {
   toFeedbackPayload,
   type FeedbackModalFormValues,
 } from "./feedback-modal.validation"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface FeedbackModalProps {
   isOpen: boolean
@@ -33,15 +34,15 @@ interface FeedbackModalProps {
   businessName?: string
 }
 
-const RATINGS = [
-  { value: 1, label: "Terrible", emoji: "😡", color: "bg-rose-50", ring: "ring-rose-100" },
-  { value: 2, label: "Bad", emoji: "😕", color: "bg-orange-50", ring: "ring-orange-100" },
-  { value: 3, label: "Okay", emoji: "😐", color: "bg-yellow-50", ring: "ring-yellow-100" },
-  { value: 4, label: "Good", emoji: "😊", color: "bg-green-50", ring: "ring-green-100" },
-  { value: 5, label: "Excellent", emoji: "🤩", color: "bg-emerald-50", ring: "ring-emerald-100" }
-]
-
 export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmitted, reservationUrl, businessName }: FeedbackModalProps) {
+  const { t } = useGuestTranslation()
+  const ratings = [
+    { value: 1, label: t("feedback.terrible"), emoji: "😡", color: "bg-rose-50", ring: "ring-rose-100" },
+    { value: 2, label: t("feedback.bad"), emoji: "😕", color: "bg-orange-50", ring: "ring-orange-100" },
+    { value: 3, label: t("feedback.okay"), emoji: "😐", color: "bg-yellow-50", ring: "ring-yellow-100" },
+    { value: 4, label: t("feedback.good"), emoji: "😊", color: "bg-green-50", ring: "ring-green-100" },
+    { value: 5, label: t("feedback.excellent"), emoji: "🤩", color: "bg-emerald-50", ring: "ring-emerald-100" },
+  ]
   const router = useRouter()
   const [submitted, setSubmitted] = useState(false)
   const [showGooglePrompt, setShowGooglePrompt] = useState(false)
@@ -86,7 +87,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
       }
       const fallbackMessage = error instanceof Error && error.message
         ? error.message
-        : "An error occurred."
+        : t("feedback.error")
       setFormError(classifyFormApiError(error, fallbackMessage))
     } finally {
       submissionInFlight.current = false
@@ -122,11 +123,11 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
     setIsOpen(false)
   }
 
-  const activeRating = RATINGS.find(r => r.value === rating)
+  const activeRating = ratings.find(r => r.value === rating)
 
   // Subtitle/Prompt text based on rating
-  const feedbackPrompt = rating >= 4 ? "What did you love?" : (rating > 0 ? "What could we improve?" : "Tap an emoji to rate your experience.")
-  const commentPlaceholder = rating >= 4 ? "Food, service, atmosphere..." : "Tell us what went wrong..."
+  const feedbackPrompt = rating >= 4 ? t("feedback.positivePrompt") : (rating > 0 ? t("feedback.negativePrompt") : t("feedback.prompt"))
+  const commentPlaceholder = rating >= 4 ? t("feedback.positiveCommentPlaceholder") : t("feedback.commentPlaceholder")
 
   if (submitted) {
     // Restaurant success state with rebooking CTA
@@ -142,21 +143,30 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               >
                 <CheckCircle2 className="w-10 h-10 text-green-600" />
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">Thank you for your feedback</DialogTitle>
+              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
               <p className="text-gray-500 font-medium text-sm">
-                Your feedback has been sent to {businessName || "the business"}.
+                {t("feedback.sentTo", { business: businessName || t("utility.business") })}
               </p>
               
-              <Button 
-                className="w-full mt-6 rounded-2xl h-14 font-bold bg-black text-white hover:bg-black/80 shadow-xl shadow-black/20"
-                onClick={() => {
-                  if (onSubmitted) onSubmitted()
-                  setIsOpen(false)
-                  router.push(reservationUrl)
-                }}
-              >
-                Book your next visit
-              </Button>
+              <div className="flex flex-col gap-3 mt-6 w-full">
+                <Button
+                  className="w-full rounded-2xl h-14 font-bold bg-black text-white hover:bg-black/80 shadow-xl shadow-black/20"
+                  onClick={() => {
+                    if (onSubmitted) onSubmitted()
+                    setIsOpen(false)
+                    router.push(reservationUrl)
+                  }}
+                >
+                  {t("feedback.bookNextVisit")}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full rounded-2xl h-14 font-bold border-gray-200 bg-white text-black hover:bg-gray-100 hover:text-black"
+                  onClick={handleDismissSuccess}
+                >
+                  {t("feedback.continueDining")}
+                </Button>
+              </div>
             </div>
           </DialogContent>
         </Dialog>
@@ -176,19 +186,19 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               >
                 <ThumbsUp className="w-10 h-10 text-green-600" />
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">Thank you! ❤️</DialogTitle>
-              <p className="text-gray-500 font-medium text-sm">We are so glad you enjoyed your experience.</p>
-              <p className="text-sm font-bold mt-2 text-gray-800">Would you mind leaving us a quick Google Review?</p>
+              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
+              <p className="text-gray-500 font-medium text-sm">{t("feedback.googlePrompt")}</p>
+              <p className="text-sm font-bold mt-2 text-gray-800">{t("feedback.googleAsk")}</p>
               
               <div className="flex gap-3 mt-6 w-full">
                 <Button variant="outline" className="flex-1 rounded-2xl h-14 font-bold border-gray-200 text-gray-600 hover:bg-gray-50" onClick={() => setIsOpen(false)}>
-                  No thanks
+                  {t("feedback.noThanks")}
                 </Button>
                 <Button className="flex-1 bg-black hover:bg-black/80 text-white rounded-2xl h-14 font-bold shadow-xl shadow-black/20" onClick={() => {
                   window.open("https://google.com", "_blank")
                   setIsOpen(false)
                 }}>
-                  Leave Review
+                  {t("feedback.leaveReview")}
                 </Button>
               </div>
             </div>
@@ -201,8 +211,8 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               >
                 🙏
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">Thank you!</DialogTitle>
-              <p className="text-gray-500 font-medium text-sm">Your feedback helps us improve.</p>
+              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
+              <p className="text-gray-500 font-medium text-sm">{t("feedback.description", { business: businessName || t("utility.business") })}</p>
             </div>
           )}
         </DialogContent>
@@ -240,8 +250,8 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               )}
             </AnimatePresence>
             
-            <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2">How was it?</DialogTitle>
-            <p className="text-sm font-medium text-gray-500">{rating === 0 ? "Tap an emoji to rate your visit." : feedbackPrompt}</p>
+            <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2">{t("feedback.title")}</DialogTitle>
+            <p className="text-sm font-medium text-gray-500">{feedbackPrompt}</p>
           </div>
 
           {/* Scrollable Content Area */}
@@ -255,9 +265,9 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                   aria-describedby={errors.rating ? "feedback-rating-error" : undefined}
                   aria-invalid={errors.rating ? true : undefined}
                 >
-                  <legend className="sr-only">Choose a rating for your experience</legend>
-                  <div className="flex justify-between items-center gap-2 mb-8 mt-2" role="group" aria-label="Choose a rating for your experience">
-                    {RATINGS.map((r) => (
+                  <legend className="sr-only">{t("feedback.ratingLabel")}</legend>
+                  <div className="flex justify-between items-center gap-2 mb-8 mt-2" role="group" aria-label={t("feedback.ratingLabel")}>
+                    {ratings.map((r) => (
                       <button
                         key={r.value}
                         type="button"
@@ -294,7 +304,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
             />
             {errors.rating ? (
               <p id="feedback-rating-error" className="text-sm text-red-500 text-center font-medium mt-4" aria-live="polite">
-                {errors.rating.message}
+                {t("validation.required")}
               </p>
             ) : null}
 
@@ -309,7 +319,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                   {/* Comment Area */}
                   <Field
                     id="feedback-comment"
-                    label={<span className="sr-only">Feedback comment</span>}
+                    label={<span className="sr-only">{t("feedback.commentLabel")}</span>}
                   >
                     {(controlProps) => (
                       <textarea
@@ -333,7 +343,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
 
             {formError ? (
               <FormNotice className="mt-4" tone={formError.kind === "rate_limit" ? "warning" : "error"}>
-                {formError.message}
+                {t("feedback.error")}
               </FormNotice>
             ) : null}
 
@@ -343,14 +353,14 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               onClick={() => void handleSubmit(submitFeedback)()}
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Sending..." : "Submit Feedback"}
+              {isSubmitting ? t("feedback.submitting") : t("feedback.submit")}
             </Button>
           </div>
 
           {/* Footer */}
           <div className="shrink-0 py-4 border-t border-black/5 bg-white/50 backdrop-blur-sm flex justify-center items-center gap-2 text-xs font-medium text-gray-400">
             <Lock className="w-3 h-3" />
-            Your feedback is anonymous and helps us improve.
+            {t("feedback.anonymous")}
           </div>
         </div>
       </DialogContent>

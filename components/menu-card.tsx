@@ -4,8 +4,9 @@ import { Heart, Minus, Plus } from "lucide-react"
 import Image from "next/image"
 import type { MenuItem } from "@/app/owner/menu/page"
 import { useCartStore } from "@/store/cart-store"
-import { formatPrice } from "@/lib/localization"
 import { getMenuImageSrc, setFallbackMenuImage } from "@/lib/menu-image"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
+import { getMenuItemDisplay, toCanonicalGuestCartItem } from "@/lib/guest-i18n/menu-content"
 
 interface MenuCardProps {
   item: MenuItem
@@ -31,6 +32,8 @@ export default function MenuCard({
   isSaved = false,
   onToggleSaved,
 }: MenuCardProps) {
+  const { formatPrice, t, language } = useGuestTranslation()
+  const display = getMenuItemDisplay(item, language)
   const items = useCartStore((state) => state.items)
   const addItem = useCartStore((state) => state.addItem)
   const removeItem = useCartStore((state) => state.removeItem)
@@ -44,22 +47,13 @@ export default function MenuCard({
     availableQuantity > 0 &&
     (item.inventory?.isLowStock === true || availableQuantity <= threshold)
   const availabilityLabel = item.availabilityStatus === "sold_out" || availableQuantity === 0
-    ? "Sold out"
-    : "Unavailable"
+    ? t("menu.soldOut")
+    : t("menu.unavailable")
   const canAdd = item.isAvailable && isBusinessOpen
 
   const handleQuickAdd = () => {
     if (!canAdd) return
-    addItem({
-      id: item.id!,
-      name: item.name,
-      price: item.price,
-      image: getMenuImageSrc(item.image),
-      category: item.category,
-      description: item.description || "",
-      quantity: 1,
-      orderCategory: item.type || "food",
-    })
+    addItem(toCanonicalGuestCartItem(item))
   }
 
   return (
@@ -68,7 +62,7 @@ export default function MenuCard({
         type="button"
         onClick={onClick}
         className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary,#EA601A)]"
-        aria-label={`View details for ${item.name}`}
+        aria-label={t("menu.detailsFor", { name: item.name })}
       >
         <span className="relative block aspect-[4/3] w-full overflow-hidden bg-muted">
           <Image
@@ -83,8 +77,8 @@ export default function MenuCard({
 
           <span className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1.5">
             {showCategory && (
-              <span className="max-w-full truncate rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black capitalize text-slate-900 shadow-sm">
-                {item.category}
+              <span lang={display.categoryLang} className="max-w-full truncate rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black capitalize text-slate-900 shadow-sm">
+                {display.category}
               </span>
             )}
             {!item.isAvailable && (
@@ -94,19 +88,19 @@ export default function MenuCard({
             )}
             {isLowStock && (
               <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
-                Only {availableQuantity} left
+                {t("menu.lowStock", { count: availableQuantity })}
               </span>
             )}
           </span>
         </span>
 
         <span className={`flex min-h-[8.5rem] flex-col p-3.5 ${!item.isAvailable ? "opacity-65" : ""}`}>
-          <span className="line-clamp-2 text-base font-black leading-tight text-foreground group-hover:text-[var(--brand-primary,#EA601A)] sm:text-lg">
+          <span translate="no" className="line-clamp-2 text-base font-black leading-tight text-foreground group-hover:text-[var(--brand-primary,#EA601A)] sm:text-lg">
             {item.name}
           </span>
           {item.description && (
-            <span className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {item.description}
+            <span lang={display.descriptionLang} className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {display.description}
             </span>
           )}
           <span className="mt-auto pt-3 text-lg font-black text-[var(--brand-primary,#EA601A)] sm:text-xl">
@@ -123,7 +117,7 @@ export default function MenuCard({
             onToggleSaved()
           }}
           aria-pressed={isSaved}
-          aria-label={isSaved ? `Remove ${item.name} from saved meals` : `Save ${item.name} to saved meals`}
+          aria-label={isSaved ? t("menu.removeSavedItem", { name: item.name }) : t("menu.saveItem", { name: item.name })}
           className={`absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 ${
             isSaved
               ? "border-[var(--brand-primary,#EA601A)] bg-[var(--brand-primary,#EA601A)] text-[var(--brand-text-on-brand,white)]"
@@ -134,7 +128,7 @@ export default function MenuCard({
         </button>
       )}
 
-      <div className="absolute bottom-3 right-3 z-20" role="group" aria-label={`${item.name} quantity`}>
+      <div className="absolute bottom-3 right-3 z-20" role="group" aria-label={t("menu.quantityFor", { name: item.name })}>
         {quantity === 0 ? (
           <button
             type="button"
@@ -142,7 +136,7 @@ export default function MenuCard({
             disabled={!canAdd}
             className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--brand-text-on-brand,white)] shadow-lg transition hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none motion-reduce:transition-none"
             style={canAdd ? { backgroundColor: "var(--brand-primary, #EA601A)" } : undefined}
-            aria-label={isBusinessOpen ? `Add ${item.name} to order` : `Ordering is closed for ${item.name}`}
+            aria-label={isBusinessOpen ? t("menu.addToOrder", { name: item.name }) : t("menu.orderingClosedFor", { name: item.name })}
           >
             <Plus className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -152,7 +146,7 @@ export default function MenuCard({
               type="button"
               onClick={() => removeItem(item.id!)}
               className="relative flex h-[35px] w-[35px] items-center justify-center rounded-full text-foreground transition hover:bg-secondary active:scale-95 before:absolute before:-inset-[4.5px] before:content-[''] motion-reduce:transition-none"
-              aria-label={`Remove one ${item.name} from order`}
+              aria-label={t("menu.removeOne", { name: item.name })}
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -165,7 +159,7 @@ export default function MenuCard({
               disabled={!canAdd}
               className="relative flex h-[35px] w-[35px] items-center justify-center rounded-full text-[var(--brand-text-on-brand,white)] transition hover:brightness-110 active:scale-95 before:absolute before:-inset-[4.5px] before:content-[''] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground motion-reduce:transition-none"
               style={canAdd ? { backgroundColor: "var(--brand-primary, #EA601A)" } : undefined}
-              aria-label={isBusinessOpen ? `Add one more ${item.name} to order` : `Ordering is closed for ${item.name}`}
+              aria-label={isBusinessOpen ? t("menu.addOne", { name: item.name }) : t("menu.orderingClosedFor", { name: item.name })}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>

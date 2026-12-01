@@ -1,7 +1,7 @@
 "use client"
 
 import { DollarSign } from "lucide-react"
-import { formatPrice } from "@/lib/localization"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 export type TipType = "percentage" | "custom" | null
 
@@ -39,6 +39,7 @@ function getCurrencySymbol(currency?: string) {
 }
 
 export default function TipSelector({ subtotal, currency, value, onChange }: TipSelectorProps) {
+  const { t, formatPrice } = useGuestTranslation()
   const customValue = value.type === "custom" && value.amount > 0 ? String(value.amount) : ""
   const currencySymbol = getCurrencySymbol(currency)
 
@@ -71,12 +72,12 @@ export default function TipSelector({ subtotal, currency, value, onChange }: Tip
             <DollarSign className="w-4 h-4" />
           </span>
           <div>
-            <h3 className="text-base font-black text-foreground">Add a Tip</h3>
-            <p className="text-xs text-muted-foreground font-medium">Optional</p>
+            <h3 className="text-base font-black text-foreground">{t("orderOptions.addTip")}</h3>
+            <p className="text-xs text-muted-foreground font-medium">{t("orderOptions.optional")}</p>
           </div>
         </div>
         <label className="flex-1 min-w-0 relative">
-          <span className="sr-only">Enter Tip</span>
+          <span className="sr-only">{t("orderOptions.enterTip")}</span>
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">{currencySymbol}</span>
           <input
             type="number"
@@ -85,7 +86,7 @@ export default function TipSelector({ subtotal, currency, value, onChange }: Tip
             inputMode="decimal"
             value={customValue}
             onChange={(event) => setCustomTip(event.target.value)}
-            placeholder="Custom"
+            placeholder={t("orderOptions.custom")}
             className="w-full rounded-lg border border-border bg-background pl-8 pr-3 py-3 text-base font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
         </label>
@@ -124,7 +125,7 @@ export default function TipSelector({ subtotal, currency, value, onChange }: Tip
               : "bg-background border-border hover:border-emerald-300 text-foreground"
           }`}
         >
-          <span className="block text-lg font-black leading-tight">None</span>
+          <span className="block text-lg font-black leading-tight">{t("orderOptions.none")}</span>
           <span className="block text-xs font-bold mt-1 text-muted-foreground">{formatPrice(0, currency)}</span>
         </button>
       </div>

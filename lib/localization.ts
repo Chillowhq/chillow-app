@@ -9,13 +9,15 @@
  * @param currencyCode - The ISO currency code (e.g., 'USD', 'EUR', 'GBP')
  * @returns Formatted string (e.g., '$22.50', '€22,50', '£22.50')
  */
-export const formatPrice = (amount: number, currencyCode: string = 'USD'): string => {
+export const formatPrice = (amount: number, currencyCode: string = 'USD', locale: string = 'en-US'): string => {
     // Force specific symbols for Naira and Cedi if browser Intl is inconsistent
+    if (currencyCode === 'NGN' && locale !== 'en-US') return `\u20a6${amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (currencyCode === 'GHS' && locale !== 'en-US') return `\u20b5${amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     if (currencyCode === 'NGN') return `₦${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     if (currencyCode === 'GHS') return `₵${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     try {
-        return new Intl.NumberFormat('en-US', {
+        return new Intl.NumberFormat(locale, {
             style: 'currency',
             currency: currencyCode,
             minimumFractionDigits: 2,
@@ -64,10 +66,10 @@ export const formatMinorCurrency = (
  * @param timezone - IANA timezone string (e.g., 'America/New_York', 'Europe/Paris')
  * @returns Formatted time string (e.g., '19:42')
  */
-export const formatTime = (date: Date | string, timezone: string = 'UTC'): string => {
+export const formatTime = (date: Date | string, timezone: string = 'UTC', locale: string = 'en-US'): string => {
     const d = typeof date === 'string' ? new Date(date) : date;
 
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat(locale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
@@ -81,10 +83,10 @@ export const formatTime = (date: Date | string, timezone: string = 'UTC'): strin
  * @param timezone - IANA timezone string
  * @returns Formatted date/time string
  */
-export const formatDateTime = (date: Date | string, timezone: string = 'UTC'): string => {
+export const formatDateTime = (date: Date | string, timezone: string = 'UTC', locale: string = 'en-US'): string => {
     const d = typeof date === 'string' ? new Date(date) : date;
 
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat(locale, {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -93,6 +95,25 @@ export const formatDateTime = (date: Date | string, timezone: string = 'UTC'): s
         hour12: false,
         timeZone: timezone
     }).format(d);
+};
+
+export const formatDate = (date: Date | string, timezone: string = 'UTC', locale: string = 'en-US'): string => {
+    const d = typeof date === 'string' ? new Date(date) : date;
+
+    return new Intl.DateTimeFormat(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: timezone,
+    }).format(d);
+};
+
+export const formatNumber = (value: number, locale: string = 'en-US'): string => {
+    try {
+        return new Intl.NumberFormat(locale).format(value);
+    } catch {
+        return String(value);
+    }
 };
 
 export const pluralize = (

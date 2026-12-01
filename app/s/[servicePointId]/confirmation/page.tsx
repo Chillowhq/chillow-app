@@ -5,17 +5,19 @@ import { useRouter, useSearchParams, useParams } from "next/navigation"
 import { CircleCheck as CheckCircle, RotateCcw, QrCode, ClipboardList, Utensils } from "lucide-react"
 import ConfirmationLoading from "./loading"
 import { apiClient } from "@/lib/axios-config"
+import { usePublicBusinessConfig } from "@/components/providers/guest-public-config-provider"
 import { toast } from "sonner"
 import ReceiptModal from "@/components/receipt-modal"
-import { formatPrice } from "@/lib/localization"
 import { getBusinessId } from "@/lib/business-info"
 import { clearJourneyForTable, ensureSessionId, getSessionInstanceId, getTableToken } from "@/lib/guest-session"
 import { useCartStore } from "@/store/cart-store"
 import { getTableMenuUrl } from "@/lib/customer-routes"
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
 import { OrderConfirmationDetailsSkeleton } from "@/components/customer-loading-skeletons"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 function ConfirmationContent() {
+  const { t, formatPrice } = useGuestLanguage()
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -29,7 +31,8 @@ function ConfirmationContent() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [savedEmail, setSavedEmail] = useState<string | null>(null)
   const [order, setOrder] = useState<any>(null)
-  const [businessName, setBusinessName] = useState("the business")
+  const { data: config } = usePublicBusinessConfig()
+  const businessName = config?.displayName || config?.name || "the business"
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -71,21 +74,16 @@ function ConfirmationContent() {
         const businessId = restaurantIdFromUrl || getBusinessId()
         const sessionId = ensureSessionId()
         const tableSessionToken = getTableToken(servicePointId)
-        const [res, bizRes] = await Promise.all([
+        const res = await
           apiClient.get(`/orders/${encodeURIComponent(orderId)}`, {
             params: { businessId, sessionId: sessionId || "", scope: "current" },
             headers: tableSessionToken
               ? { "x-table-session-token": tableSessionToken }
               : undefined,
-          }),
-          apiClient.get(`/public/business-config?businessId=${encodeURIComponent(businessId)}`).catch(() => null)
-        ])
+          })
         setOrder(res.data)
         if (res.data?.orderType === "takeout" && res.data?.paymentStatus === "paid") {
           clearJourneyForTable(servicePointId)
-        }
-        if (bizRes?.data?.displayName || bizRes?.data?.name) {
-          setBusinessName(bizRes.data.displayName || bizRes.data.name)
         }
       } catch (err: any) {
         console.error("Failed to fetch order", err)
@@ -126,7 +124,7 @@ function ConfirmationContent() {
       await apiClient.patch(`/orders/${orderId}/receipt-email`, { email, sessionId: ensureSessionId(), marketingConsent })
     } catch (err) {
       console.error("Failed to save receipt email", err)
-      toast.error("Failed to save receipt email. Please try again.")
+      toast.error(t("confirmation.receiptError"))
     }
   }
 
@@ -144,7 +142,7 @@ function ConfirmationContent() {
     if (list.length <= 2) {
       itemSummaryText = list.join(", ")
     } else {
-      itemSummaryText = `${list[0]}, ${list[1]} + ${list.length - 2} more`
+      itemSummaryText = `${list[0]}, ${list[1]} ${t("confirmation.moreItems", { count: list.length - 2 })}`
     }
   }
 
@@ -167,8 +165,8 @@ function ConfirmationContent() {
             <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-accent/10 rounded-full blur-lg animate-bounce" />
             <CheckCircle className="w-10 h-10 text-primary relative z-10" />
           </div>
-          <h1 className="text-3xl font-black text-foreground tracking-tight mb-1">Order Confirmed!</h1>
-          <p className="text-sm text-foreground/70 font-medium">Your order has been placed succesfully</p>
+          <h1 className="text-3xl font-black text-foreground tracking-tight mb-1">{t("confirmation.title")}</h1>
+          <p className="text-sm text-foreground/70 font-medium">{t("confirmation.description")}</p>
         </div>
 
         {/* Middle Section: Compact Order Card */}
@@ -180,11 +178,11 @@ function ConfirmationContent() {
             {/* Top Row: Order ID & Table */}
             <div className="flex justify-between items-start mb-3 border-b border-border/40 pb-3">
               <div className="flex-1 pr-2">
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">Order ID</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">{t("common.orderId")}</p>
                 <p className="font-bold text-sm text-foreground truncate">{order.orderId}</p>
               </div>
               <div className="text-right pl-2 border-l border-border/40">
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">Service point</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">{t("confirmation.servicePoint")}</p>
                 <div className="inline-flex items-center justify-center bg-primary/10 text-primary font-black text-sm px-2.5 py-0.5 rounded-lg">
                   {order.displayLabel || servicePointId}
                 </div>
@@ -194,29 +192,29 @@ function ConfirmationContent() {
             {/* Middle Row: Items Summary */}
             <div className="mb-3">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black">Items ({itemsCount})</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black">{t("confirmation.items", { count: itemsCount })}</p>
               </div>
               <p className="text-xs font-semibold text-foreground/85 line-clamp-2 leading-relaxed">
-                {itemSummaryText || "No items found"}
+                {itemSummaryText || t("confirmation.noItems")}
               </p>
             </div>
 
             {/* Bottom Row: Total & Payment */}
             <div className="flex justify-between items-end pt-3 border-t border-border/40 bg-secondary/20 -mx-4 -mb-4 px-4 py-3 rounded-b-[1.25rem]">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">Status</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">{t("confirmation.status")}</p>
                 <p className={`text-xs font-black uppercase tracking-wider ${order.paymentStatus === 'paid' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                  • {order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
+                  • {order.paymentStatus === 'paid' ? t("common.paid") : t("common.unpaid")}
                 </p>
               </div>
               <div className="text-right">
                 {tipAmount > 0 && (
                   <div className="mb-2 flex items-center justify-end gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    <span>Tip</span>
+                    <span>{t("common.tip")}</span>
                     <span>{formatPrice(tipAmount, order.currency)}</span>
                   </div>
                 )}
-                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">Total</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-0.5">{t("common.total")}</p>
                 <p className="font-black text-lg text-primary leading-none">
                   {formatPrice(order.total || 0, order.currency)}
                 </p>
@@ -225,7 +223,7 @@ function ConfirmationContent() {
           </div>
         ) : (
           <div className="bg-card/40 border border-destructive/20 rounded-[1.25rem] h-32 flex flex-col items-center justify-center my-4 shadow-sm">
-            <p className="text-sm font-bold text-destructive">Could not load order</p>
+            <p className="text-sm font-bold text-destructive">{t("confirmation.orderError")}</p>
           </div>
         )}
 
@@ -258,7 +256,7 @@ function ConfirmationContent() {
               {searchParams.get("waiterMode") === "true" ? (
                 <>TAKE NEW<br />ORDER</>
               ) : (
-                <>EXPLORE<br />MENU</>
+                t("confirmation.backToMenu")
               )}
             </span>
           </button>
@@ -271,7 +269,7 @@ function ConfirmationContent() {
                 className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-card hover:bg-card/80 text-foreground border border-border shadow-sm active:scale-95 transition-all disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ClipboardList className="w-5 h-5 mb-1.5 text-primary opacity-90" />
-                <span className="text-[11px] font-bold text-center leading-tight">TRACK<br />ORDER</span>
+                <span className="text-[11px] font-bold text-center leading-tight">{t("confirmation.viewStatus")}</span>
               </button>
 
               <button
@@ -279,7 +277,7 @@ function ConfirmationContent() {
                 className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-card hover:bg-card/80 text-foreground border border-border shadow-sm active:scale-95 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Utensils className="w-5 h-5 mb-1.5 text-foreground/70" />
-                <span className="text-[11px] font-bold text-center leading-tight">Order<br />History</span>
+                <span className="text-[11px] font-bold text-center leading-tight">{t("orders.history")}</span>
               </button>
 
               <button
@@ -287,7 +285,7 @@ function ConfirmationContent() {
                 className="flex flex-col items-center justify-center p-3.5 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground border-transparent shadow-sm active:scale-95 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <QrCode className="w-5 h-5 mb-1.5 text-foreground/70" />
-                <span className="text-[11px] font-bold text-center leading-tight">Scan<br />QR Code</span>
+                <span className="text-[11px] font-bold text-center leading-tight">{t("waitstaff.scanQr")}</span>
               </button>
             </>
           ) : (
@@ -310,7 +308,7 @@ function ConfirmationContent() {
             >
               <span className="text-primary text-sm">✓</span>
               <p className="text-[11px] text-foreground font-semibold truncate">
-                Receipt to <span className="font-black text-primary">{savedEmail}</span>
+                {t("confirmation.receiptTo")} <span className="font-black text-primary">{savedEmail}</span>
               </p>
             </button>
           ) : (
@@ -318,7 +316,7 @@ function ConfirmationContent() {
               onClick={() => setIsModalOpen(true)}
               className="w-full py-3 px-3 bg-secondary/50 hover:bg-secondary text-foreground rounded-xl text-xs font-bold transition-colors border border-border/50 mb-3 flex items-center justify-center gap-2 active:scale-[0.98]"
             >
-              <span>📧</span> Need a receipt? Tap here
+              <span>📧</span> {t("confirmation.receiptPrompt")}
             </button>
           )}
 

@@ -18,9 +18,11 @@ import { FeedbackModal } from "@/components/feedback-modal"
 import { useCustomerGuestRealtime } from "@/components/providers/customer-guest-realtime-provider"
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
 
-import { apiClient } from "@/lib/axios-config"
+import { usePublicBusinessConfig } from "./providers/guest-public-config-provider"
 import { getBusinessId } from "@/lib/business-info"
 import { isRestaurantOpen } from "@/lib/operating-hours"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
+import GuestLanguageSelector from "@/components/guest-language-selector"
 
 // Removed MenuButtonProps since it fetches its own state
 
@@ -33,21 +35,42 @@ const INTERACTION_HOVER = 1
 const INTERACTION_FOCUS = 2
 const INTERACTION_PRESS = 4
 
-function formatRelativeTime(timestamp: number) {
+function formatRelativeTime(timestamp: number, locale: string) {
   const diffInMinutes = Math.floor((Date.now() - timestamp) / 60000)
-  if (diffInMinutes < 1) return "Just now"
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
+  if (diffInMinutes < 1) return formatter.format(0, "minute")
+  if (diffInMinutes < 60) return formatter.format(-diffInMinutes, "minute")
   const diffInHours = Math.floor(diffInMinutes / 60)
-  if (diffInHours < 24) return `${diffInHours}h ago`
-  return `${Math.floor(diffInHours / 24)}d ago`
+  if (diffInHours < 24) return formatter.format(-diffInHours, "hour")
+  return formatter.format(-Math.floor(diffInHours / 24), "day")
+}
+
+function getLocalizedNotificationCopy(
+  eventType: unknown,
+  t: (key: string, values?: Record<string, string | number>) => string,
+) {
+  switch (eventType) {
+    case "ORDER_PLACED": return { title: t("notifications.orderPlacedTitle"), subtitle: t("notifications.orderPlacedMessage") }
+    case "KITCHEN_STARTED": return { title: t("notifications.kitchenStartedTitle"), subtitle: t("notifications.kitchenStartedMessage") }
+    case "BAR_STARTED": return { title: t("notifications.barStartedTitle"), subtitle: t("notifications.barStartedMessage") }
+    case "KITCHEN_READY": return { title: t("notifications.kitchenReadyTitle"), subtitle: t("notifications.kitchenReadyMessage") }
+    case "BAR_READY": return { title: t("notifications.barReadyTitle"), subtitle: t("notifications.barReadyMessage") }
+    case "ORDER_READY": return { title: t("notifications.orderReadyTitle"), subtitle: t("notifications.orderReadyMessage") }
+    case "PAYMENT_CONFIRMED": return { title: t("notifications.paymentConfirmedTitle"), subtitle: t("notifications.paymentConfirmedMessage") }
+    case "ORDER_SERVED": return { title: t("notifications.orderServedTitle"), subtitle: t("notifications.orderServedMessage") }
+    case "ORDER_CANCELLED": return { title: t("orders.cancelled"), subtitle: t("orders.cancelledBeforePreparation") }
+    case "WAITER_ACKNOWLEDGED": return { title: t("notifications.waitstaffOnWayTitle"), subtitle: t("waitstaff.acknowledgedGeneric") }
+    default: return { title: t("errors.unknown"), subtitle: t("errors.network") }
+  }
 }
 
 export default function MenuButton() {
+  const { t, locale } = useGuestLanguage()
   const { themeVars } = useCustomerTheme()
   const [open, setOpen] = useState(false)
   const [notificationsExpanded, setNotificationsExpanded] = useState(false)
-  const [callWaiterEnabled, setCallWaiterEnabled] = useState(true)
-  const [restaurant, setRestaurant] = useState<any>(null)
+  const { data: restaurant } = usePublicBusinessConfig()
+  const callWaiterEnabled = (restaurant?.orderingPreferences?.callWaiterEnabled ?? restaurant?.settings?.callWaiterEnabled ?? true) && isRestaurantOpen(restaurant?.operatingHours, restaurant?.timezone)
   const params = useParams()
   const router = useRouter()
   const servicePointId = params.servicePointId as string
@@ -81,25 +104,6 @@ export default function MenuButton() {
 
   // When popover opens, do NOT auto-mark all as read.
   // The user must explicitly tap "Mark all read" or tap individual items.
-
-  // Fetch settings once on mount to check if callWaiterEnabled is true
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const id = getBusinessId()
-        if (!id || id === "undefined") return
-        const res = await apiClient.get(`/public/business-config?businessId=${id}`)
-
-        const restaurant = res.data
-        const isEnabled = restaurant?.orderingPreferences?.callWaiterEnabled ?? restaurant?.settings?.callWaiterEnabled ?? true
-        const isOpen = isRestaurantOpen(restaurant?.operatingHours, restaurant?.timezone)
-
-        setCallWaiterEnabled(isEnabled && isOpen)
-        setRestaurant(restaurant)
-      } catch { }
-    }
-    fetchSettings()
-  }, [])
 
   // Timer to update relative timestamps
   const [, setNow] = useState(Date.now())
@@ -253,7 +257,7 @@ export default function MenuButton() {
             }
           }}
           onBlur={() => setInteraction(INTERACTION_FOCUS, false)}
-          aria-label={`Menu and notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+          aria-label={unreadCount > 0 ? `${t("navigation.menuAndNotifications")}, ${t("navigation.unreadCount", { count: unreadCount })}` : t("navigation.menuAndNotifications")}
           aria-expanded={open}
           aria-controls="quickserve-customer-menu"
         >
@@ -296,7 +300,7 @@ export default function MenuButton() {
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Close guest utility menu"
+          aria-label={t("common.close")}
           onClick={closeMenu}
           className="fixed inset-0 z-40 cursor-default bg-black/35 backdrop-blur-[1px] animate-in fade-in-0 duration-200 motion-reduce:animate-none"
         />
@@ -319,17 +323,17 @@ export default function MenuButton() {
             right: "max(5.5rem, calc(env(safe-area-inset-right) + 4.5rem))",
           }}
         >
-          Tap for menu &amp; notifications
+          {t("navigation.menuAndNotifications")}
         </div>
       )}
 
       <PopoverContent
         id="quickserve-customer-menu"
-        aria-label="Guest utility menu"
+        aria-label={t("navigation.menuAndNotifications")}
         style={themeVars}
         sideOffset={12}
         collisionPadding={16}
-        className="customer-menu-panel w-[min(calc(100vw-2rem),22rem)] max-h-[calc(100dvh-6rem)] overflow-hidden rounded-[1.75rem] border-border/70 bg-card/98 p-3 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
+        className="customer-menu-panel w-[min(calc(100vw-2rem),22rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-[1.75rem] border-border/70 bg-card/98 p-3 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"
         align="end"
       >
         {/* Quick Actions at the top */}
@@ -349,10 +353,10 @@ export default function MenuButton() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-black text-foreground">
-                        Request Waitstaff
+                        {t("waitstaff.requestWaitstaff")}
                       </span>
                       <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
-                        Get assistance at your service point.
+                        {t("waitstaff.requestHere")}
                       </span>
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-[var(--brand-primary,#EA601A)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" />
@@ -370,10 +374,10 @@ export default function MenuButton() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-black text-foreground">
-                        Request Waitstaff
+                        {t("waitstaff.requestWaitstaff")}
                       </span>
                       <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
-                        Session expired. Rescan the QR code.
+                        {t("errors.sessionExpired")}
                       </span>
                     </span>
                   </button>
@@ -392,10 +396,10 @@ export default function MenuButton() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-black text-foreground">
-                    My Orders
+                    {t("orders.yourOrders")}
                   </span>
                   <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
-                    Order history
+                    {t("orders.history")}
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" />
@@ -416,7 +420,7 @@ export default function MenuButton() {
             <Bell className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 text-sm font-black text-foreground">
-            Notifications
+            {t("notifications.recent")}
           </span>
           {unreadCount > 0 && (
             <span className="flex min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 py-1 text-[10px] font-black text-white shadow-sm">
@@ -445,12 +449,12 @@ export default function MenuButton() {
             <section
               id="guest-utility-notification-list"
               data-testid="guest-utility-notification-list"
-              aria-label="Notifications"
+              aria-label={t("notifications.recent")}
               className="overflow-hidden rounded-2xl border border-border/70 bg-secondary/30"
             >
               <div className="flex items-center justify-between border-b border-border/70 px-3 py-2.5">
                 <p className="text-xs font-black text-foreground">
-                  Recent notifications
+                  {t("notifications.recent")}
                 </p>
                 {notifications.some((notification) => !notification.isRead) && (
                   <button
@@ -459,7 +463,7 @@ export default function MenuButton() {
                     className="flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
                   >
                     <Check className="h-3 w-3" aria-hidden="true" />
-                    Mark all read
+                    {t("utility.markAllRead")}
                   </button>
                 )}
               </div>
@@ -467,10 +471,12 @@ export default function MenuButton() {
           {notifications.length === 0 ? (
             <div className="py-8 px-4 text-center flex flex-col items-center justify-center opacity-70">
               <Bell className="w-8 h-8 text-muted-foreground mb-2 opacity-20" />
-              <p className="text-sm font-medium text-muted-foreground">No notifications yet</p>
+              <p className="text-sm font-medium text-muted-foreground">{t("notifications.noNotifications")}</p>
             </div>
           ) : (
-            notifications.map((notif) => (
+            notifications.map((notif) => {
+              const notificationCopy = getLocalizedNotificationCopy(notif.data?.eventType, t)
+              return (
               <button
                 key={notif.id}
                 type="button"
@@ -489,18 +495,18 @@ export default function MenuButton() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className={`font-semibold text-sm truncate ${!notif.isRead ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {notif.title}
+                        {notificationCopy.title}
                       </span>
                       {!notif.isRead && (
                         <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--brand-primary, #EA601A)' }} />
                       )}
                     </div>
                     <p className={`text-xs leading-relaxed mb-2 ${!notif.isRead ? 'text-foreground/90' : 'text-muted-foreground/80'}`}>
-                      {notif.subtitle}
+                      {notificationCopy.subtitle}
                     </p>
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-medium">
                       <Clock className="w-3 h-3" />
-                      {formatRelativeTime(notif.timestamp)}
+                      {formatRelativeTime(notif.timestamp, locale)}
                     </div>
                   </div>
                 </div>
@@ -510,12 +516,14 @@ export default function MenuButton() {
                   />
                 )}
               </button>
-            ))
+              )
+            })
           )}
               </div>
             </section>
           </div>
         </div>
+        <GuestLanguageSelector variant="menu" contentStyle={themeVars} />
       </PopoverContent>
 
       {feedbackOrder && (

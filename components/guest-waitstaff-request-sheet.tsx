@@ -19,6 +19,7 @@ import {
   type WaitstaffRequestReasonId,
 } from "@/lib/waitstaff-request-reasons"
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 type GuestWaitstaffRequestSheetProps = {
   open: boolean
@@ -36,6 +37,18 @@ const REASON_ICONS: Partial<Record<WaitstaffRequestReasonId, LucideIcon>> = {
   "Other reasons": MessageCircle,
 } as const
 
+function getReasonCopy(
+  id: WaitstaffRequestReasonId,
+  t: (key: string) => string,
+) {
+  switch (id) {
+    case "Bill request": return { label: t("waitstaff.billPayment"), description: t("waitstaff.billDescription") }
+    case "Customer neeed Assistance": return { label: t("waitstaff.generalAssistance"), description: t("waitstaff.assistanceDescription") }
+    case "Other reasons": return { label: t("waitstaff.somethingElse"), description: t("waitstaff.otherDescription") }
+    default: return { label: t("waitstaff.requestWaitstaff"), description: "" }
+  }
+}
+
 export default function GuestWaitstaffRequestSheet({
   open,
   onOpenChange,
@@ -46,6 +59,7 @@ export default function GuestWaitstaffRequestSheet({
   isSubmitting,
 }: GuestWaitstaffRequestSheetProps) {
   const { themeVars } = useCustomerTheme()
+  const { t } = useGuestLanguage()
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -65,7 +79,7 @@ export default function GuestWaitstaffRequestSheet({
 
           <SheetHeader className="space-y-2 p-0 text-left">
             <SheetTitle className="text-2xl font-black tracking-tight text-foreground">
-              Request Waitstaff
+              {t("waitstaff.requestWaitstaff")}
             </SheetTitle>
             <SheetDescription className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
               <span
@@ -78,11 +92,12 @@ export default function GuestWaitstaffRequestSheet({
 
           <fieldset className="mt-7 space-y-3">
             <legend className="mb-3 text-base font-black text-foreground">
-              How can we help you?
+              {t("waitstaff.howCanWeHelp")}
             </legend>
             {MENU_WAITSTAFF_REQUEST_REASONS.map((reason) => {
               const selected = selectedReason === reason.id
               const Icon = REASON_ICONS[reason.id] || Bell
+              const copy = getReasonCopy(reason.id, t)
 
               return (
                 <button
@@ -107,10 +122,10 @@ export default function GuestWaitstaffRequestSheet({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-black text-foreground sm:text-base">
-                      {reason.menuLabel}
+                      {copy.label}
                     </span>
                     <span className="mt-1 block text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      {reason.menuDescription}
+                      {copy.description}
                     </span>
                   </span>
                   <span
@@ -140,10 +155,10 @@ export default function GuestWaitstaffRequestSheet({
                   aria-hidden="true"
                   className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none"
                 />
-                Sending request...
+                {t("waitstaff.sendingRequest")}
               </span>
             ) : (
-              "Send request"
+              t("waitstaff.sendRequest")
             )}
           </button>
         </div>

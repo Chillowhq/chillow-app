@@ -15,7 +15,8 @@ import MenuCard from "@/components/menu-card"
 import { useOptionalCustomerGuestRealtime } from "@/components/providers/customer-guest-realtime-provider"
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
 import { BusinessProvider, getServicePointTerm } from "@/contexts/BusinessContext"
-import { apiClient } from "@/lib/axios-config"
+import { GuestMenuProvider, useGuestMenu, useOptionalGuestMenu } from "./providers/guest-menu-provider"
+import { usePublicBusinessConfig } from "./providers/guest-public-config-provider"
 import {
   ensureSessionId,
   getServicePointLabel,
@@ -26,6 +27,9 @@ import { getNextOpening, isRestaurantOpen } from "@/lib/operating-hours"
 import { getTableMenuUrl } from "@/lib/customer-routes"
 import { useCartStore } from "@/store/cart-store"
 import { useSavedMenuItems } from "@/hooks/use-saved-menu-items"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
+import { getMenuItemDisplay, menuItemMatchesSearch } from "@/lib/guest-i18n/menu-content"
+import MenuTranslationNotice from "@/components/menu-translation-notice"
 
 interface TableMenuViewProps {
   businessId: string
@@ -37,20 +41,17 @@ interface TableMenuViewProps {
   view?: "menu" | "saved"
 }
 
-function normalizeMenuItem(item: MenuItem & { imageUrl?: string; _id?: string }): MenuItem {
-  return {
-    ...item,
-    id: item.id || item._id,
-    image: item.image || item.imageUrl,
-    orderCategory: item.orderCategory || item.type,
-  }
-}
-
 function titleCase(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-export default function TableMenuView({
+export default function TableMenuView(props: TableMenuViewProps) {
+  const resource = useOptionalGuestMenu()
+  if (!resource) return <GuestMenuProvider audience={props.isWaiterMode ? "staff" : "guest"}><TableMenuContent {...props} /></GuestMenuProvider>
+  return <TableMenuContent {...props} />
+}
+
+function TableMenuContent({
   businessId,
   servicePointId,
   sessionToken,
@@ -60,91 +61,69 @@ export default function TableMenuView({
 }: TableMenuViewProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState("all")
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([])
-  const [popularItems, setPopularItems] = useState<MenuItem[]>([])
-  const [categories, setCategories] = useState<string[]>(["all"])
-  const [restaurant, setRestaurant] = useState<any>(null)
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [isQrOrderingDisabled, setIsQrOrderingDisabled] = useState(false)
+  const [rateLimitRetryAt, setRateLimitRetryAt] = useState<number | null>(null)
+  const isSavedView = view === "saved"
+  const { savedItemIds, isSavedMenuItem, toggleSavedMenuItem } = useSavedMenuItems(businessId)
 
   const cartItems = useCartStore((state) => state.items)
   const ensureCartContext = useCartStore((state) => state.ensureContext)
   const { useBranding, branding } = useCustomerTheme()
+  const { t, language } = useGuestTranslation()
   const guestRealtime = useOptionalCustomerGuestRealtime()
   if (!isWaiterMode && !guestRealtime) {
     throw new Error("Guest menu must be used within CustomerGuestRealtimeProvider")
   }
   const refreshGuestVisit = guestRealtime?.refreshGuestVisit
+  const { data: restaurant, load: loadConfig } = usePublicBusinessConfig()
+  const { items: canonicalItems, popular, load: loadMenu, loadPopular } = useGuestMenu()
+  const isQrOrderingDisabled = restaurant?.orderingPreferences?.qrOrderingEnabled === false
+  const hideOutOfStock = restaurant?.orderingPreferences?.hideOutOfStockItems ?? false
+  const menuItems = useMemo(() => hideOutOfStock ? canonicalItems.filter(item => item.isAvailable) : canonicalItems, [canonicalItems, hideOutOfStock])
+  const popularItems = useMemo(() => hideOutOfStock ? popular.filter(item => item.isAvailable) : popular, [popular, hideOutOfStock])
+  const categories = useMemo(() => {
+    const discovered = [...new Set(menuItems.map(item => item.category).filter(Boolean))]
+    const configured = (restaurant?.menuCategories || []).filter((category: string) => discovered.includes(category))
+    return ["all", ...configured, ...discovered.filter(category => !configured.includes(category))]
+  }, [menuItems, restaurant?.menuCategories])
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (allowRateLimitRetry = true) => {
     setIsLoading(true)
     setLoadError(false)
-    setIsQrOrderingDisabled(false)
+    setRateLimitRetryAt(null)
 
     try {
-      const restaurantResponse = await apiClient.get(
-        `/public/business-config?businessId=${businessId}`,
-      )
-      const restaurantData = restaurantResponse.data
-      setRestaurant(restaurantData)
-
-      if (restaurantData?.orderingPreferences?.qrOrderingEnabled === false) {
-        setMenuItems([])
-        setPopularItems([])
-        setCategories(["all"])
-        setIsQrOrderingDisabled(true)
+      const config = await loadConfig()
+      if (config?.orderingPreferences?.qrOrderingEnabled === false) return
+      await loadMenu()
+      if (!isSavedView) await loadPopular().catch(() => {})
+    } catch (error) {
+      const response = (error as { response?: { status?: number; headers?: Record<string, unknown> } } | null)?.response
+      if (response?.status === 429 && allowRateLimitRetry) {
+        const retryAfter = response.headers?.["retry-after"]
+        const seconds = Number(retryAfter)
+        const delay = typeof retryAfter === "string" && !Number.isFinite(seconds)
+          ? Date.parse(retryAfter) - Date.now()
+          : seconds * 1000
+        // One retry, after the server's window. Never spin or bypass admission limits.
+        setRateLimitRetryAt(Date.now() + Math.min(60000, Math.max(1000, Number.isFinite(delay) && delay > 0 ? delay : 60000)) + 250)
         return
       }
-
-      const menuResponse = await apiClient.get(`/menu-items?businessId=${businessId}`)
-      const responseItems = Array.isArray(menuResponse.data) ? menuResponse.data : []
-      const hideOutOfStock =
-        restaurantData?.orderingPreferences?.hideOutOfStockItems ?? false
-      const visibleItems = hideOutOfStock
-        ? responseItems.filter((item: MenuItem) => item.isAvailable)
-        : responseItems
-      const normalizedItems = visibleItems.map(normalizeMenuItem)
-
-      setMenuItems(normalizedItems)
-
-      const discoveredCategories = Array.from(
-        new Set(normalizedItems.map((item) => item.category).filter(Boolean)),
-      )
-      const configuredCategories = Array.isArray(restaurantData?.menuCategories)
-        ? restaurantData.menuCategories.filter((category: string) =>
-            discoveredCategories.includes(category),
-          )
-        : []
-      const remainingCategories = discoveredCategories.filter(
-        (category) => !configuredCategories.includes(category),
-      )
-      setCategories(["all", ...configuredCategories, ...remainingCategories])
-
-      try {
-        const popularResponse = await apiClient.get(
-          `/menu-items/popular?businessId=${businessId}`,
-        )
-        const popularResponseItems = Array.isArray(popularResponse.data)
-          ? popularResponse.data
-          : []
-        const visiblePopularItems = hideOutOfStock
-          ? popularResponseItems.filter((item: MenuItem) => item.isAvailable)
-          : popularResponseItems
-        setPopularItems(visiblePopularItems.map(normalizeMenuItem))
-      } catch (error) {
-        console.error("[fetchPopularItems]", error)
-        setPopularItems([])
-      }
-    } catch (error) {
       console.error("[fetchMenuData]", error)
       setLoadError(true)
     } finally {
       setIsLoading(false)
     }
-  }, [businessId])
+  }, [loadConfig, loadMenu, loadPopular, isSavedView])
+
+  useEffect(() => {
+    if (rateLimitRetryAt === null) return
+    const timer = setTimeout(() => void fetchData(false), Math.max(0, rateLimitRetryAt - Date.now()))
+    return () => clearTimeout(timer)
+  }, [fetchData, rateLimitRetryAt])
 
   useEffect(() => {
     ensureCartContext({
@@ -175,20 +154,21 @@ export default function TableMenuView({
     }
   }, [isWaiterMode, refreshGuestVisit, servicePointId, sessionToken])
 
+  const categoryLabels = Object.fromEntries(menuItems.map(item => {
+    const display = getMenuItemDisplay(item, language)
+    return [item.category, { text: display.category, lang: display.categoryLang }]
+  }))
   const normalizedSearch = searchQuery.trim().toLowerCase()
   const filteredItems = useMemo(
     () =>
       menuItems.filter((item) => {
         const matchesSearch =
-          !normalizedSearch ||
-          item.name.toLowerCase().includes(normalizedSearch) ||
-          (item.description || "").toLowerCase().includes(normalizedSearch) ||
-          item.category.toLowerCase().includes(normalizedSearch)
+          menuItemMatchesSearch(item, normalizedSearch, language)
         const matchesCategory =
           activeCategory === "all" || item.category === activeCategory
         return matchesSearch && matchesCategory
       }),
-    [activeCategory, menuItems, normalizedSearch],
+    [activeCategory, language, menuItems, normalizedSearch],
   )
 
   const itemsByCategory = useMemo(() => {
@@ -228,23 +208,24 @@ export default function TableMenuView({
 
   if (isLoading) return <MenuPageSkeleton />
 
-  if (loadError) {
+  if (loadError || rateLimitRetryAt !== null) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4 py-16">
-        <div role="alert" className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-lg">
+        <div role={rateLimitRetryAt !== null ? "status" : "alert"} className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-lg">
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary">
             <UtensilsCrossed className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-black text-foreground">Menu couldn&apos;t be loaded</h1>
+          <h1 className="text-2xl font-black text-foreground">{rateLimitRetryAt !== null ? t("menuLoad.rateLimitedTitle") : t("menu.menuLoadError")}</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Check your connection and try again. Your current order is still saved on this device.
+            {rateLimitRetryAt !== null ? t("menuLoad.rateLimitedDescription") : t("menu.menuLoadErrorDescription")}
           </p>
           <button
             type="button"
             onClick={() => void fetchData()}
+            disabled={rateLimitRetryAt !== null}
             className="mt-6 min-h-11 rounded-full bg-[var(--brand-primary,#EA601A)] px-6 font-bold text-[var(--brand-text-on-brand,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2"
           >
-            Try again
+            {t("common.retry")}
           </button>
         </div>
       </main>
@@ -284,6 +265,9 @@ export default function TableMenuView({
             displayServicePoint={displayServicePoint}
             isOpen={isOpen}
           />
+          {menuItems.some(item => getMenuItemDisplay(item, language).translated) && (
+            <div className="mx-auto max-w-5xl px-4 sm:px-6"><MenuTranslationNotice /></div>
+          )}
 
           {!isSavedView && !isWaiterMode && callWaiterEnabled && isOpen && (
             <GuestWaitstaffRequestCard
@@ -306,14 +290,14 @@ export default function TableMenuView({
                     <Clock className="h-5 w-5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-black text-amber-900 dark:text-amber-200">Currently closed</p>
+                    <p className="text-sm font-black text-amber-900 dark:text-amber-200">{t("menu.currentlyClosed")}</p>
                     <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
                       {getNextOpening(restaurant?.operatingHours, restaurant?.timezone)}
                     </p>
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-amber-200 px-2.5 py-1 text-[10px] font-black uppercase text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                  Viewing only
+                  {t("menu.viewingOnly")}
                 </span>
               </div>
             </div>
@@ -328,14 +312,14 @@ export default function TableMenuView({
               }}
             >
               <label htmlFor="guest-menu-search" className="sr-only">
-                Search the menu
+                {t("menu.searchLabel")}
               </label>
               <div className="relative mx-auto max-w-4xl">
                 <Search className="pointer-events-none absolute left-5 top-1/2 h-6 w-6 -translate-y-1/2 text-foreground/75" strokeWidth={2.25} aria-hidden="true" />
                 <input
                   id="guest-menu-search"
                   type="search"
-                  placeholder="Search delicious dishes..."
+                  placeholder={t("menu.searchPlaceholder")}
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   className="min-h-16 w-full rounded-full border border-border bg-card pl-14 pr-14 text-base font-semibold text-foreground shadow-[0_14px_38px_-22px_rgba(15,23,42,.55)] outline-none transition placeholder:font-medium placeholder:text-muted-foreground focus:border-[var(--brand-primary,#EA601A)] focus:ring-4 focus:ring-[var(--brand-ring,rgba(234,96,26,.15))] motion-reduce:transition-none sm:text-lg"
@@ -344,7 +328,7 @@ export default function TableMenuView({
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    aria-label="Clear menu search"
+                    aria-label={t("menu.clearSearch")}
                     className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] motion-reduce:transition-none"
                   >
                     <X className="h-5 w-5" aria-hidden="true" />
@@ -367,10 +351,10 @@ export default function TableMenuView({
               </span>
               <div>
                 <h1 id="saved-meals-heading" className="text-2xl font-black text-foreground sm:text-3xl">
-                  Saved meals
+                  {t("saved.title")}
                 </h1>
                 <p className="mt-1 text-sm font-medium text-muted-foreground">
-                  Your saved meals from this business.
+                  {t("saved.description")}
                 </p>
               </div>
             </div>
@@ -394,15 +378,15 @@ export default function TableMenuView({
                 <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-secondary">
                   <Heart className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
                 </div>
-                <h2 className="text-xl font-black text-foreground">No saved meals yet</h2>
+                <h2 className="text-xl font-black text-foreground">{t("saved.emptyTitle")}</h2>
                 <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                  Tap the heart on any menu item to save it here for this business.
+                  {t("saved.emptyDescription")}
                 </p>
                 <Link
                   href={getTableMenuUrl(servicePointId, businessId)}
                   className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--brand-primary,#EA601A)] px-5 text-sm font-bold text-[var(--brand-text-on-brand,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2"
                 >
-                  Browse menu
+                  {t("common.browseMenu")}
                 </Link>
               </div>
             )}
@@ -414,17 +398,17 @@ export default function TableMenuView({
                 <UtensilsCrossed className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
               </div>
               <h2 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-                QR ordering is currently disabled
+                {t("menu.qrOrderingDisabled")}
               </h2>
               <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Ordering is unavailable here right now. You can still use the menu button to request assistance when that service is enabled.
+                {t("menu.qrOrderingDisabledDescription")}
               </p>
             </div>
           </section>
         ) : (
           <>
             <nav
-              aria-label="Menu categories"
+              aria-label={t("menu.categories")}
               className="sticky z-30 border-b border-border/60 bg-background/95 shadow-[0_10px_32px_-28px_rgba(15,23,42,.65)] backdrop-blur-xl"
               style={{ top: "env(safe-area-inset-top)" }}
             >
@@ -436,6 +420,7 @@ export default function TableMenuView({
                 }}
               >
                 <CategoryTabs
+                  categoryLabels={categoryLabels}
                   categories={categories}
                   activeCategory={activeCategory}
                   onCategoryChange={setActiveCategory}
@@ -455,9 +440,9 @@ export default function TableMenuView({
                   <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-secondary">
                     <UtensilsCrossed className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
                   </div>
-                  <h2 id="empty-menu-title" className="text-2xl font-black text-foreground">No menu items available</h2>
+                  <h2 id="empty-menu-title" className="text-2xl font-black text-foreground">{t("menu.noItems")}</h2>
                   <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                    This business has not published any menu items yet.
+                    {t("menu.noItemsDescription")}
                   </p>
                 </section>
               ) : showDiscovery ? (
@@ -477,9 +462,9 @@ export default function TableMenuView({
                           </span>
                           <div>
                             <h2 id="popular-menu-heading" className="text-xl font-black leading-tight text-foreground sm:text-2xl">
-                              Popular Right Now
+                              {t("menu.popularTitle")}
                             </h2>
-                            <p className="mt-0.5 text-xs font-medium text-muted-foreground sm:text-sm">Most ordered this week</p>
+                            <p className="mt-0.5 text-xs font-medium text-muted-foreground sm:text-sm">{t("menu.popularDescription")}</p>
                           </div>
                         </div>
                       </div>
@@ -516,7 +501,7 @@ export default function TableMenuView({
                               </span>
                               <div className="min-w-0">
                                 <h2 id={`category-${category}`} className="truncate text-xl font-black text-foreground sm:text-2xl">
-                                  {titleCase(category)}
+                                  <span lang={categoryLabels[category]?.lang}>{categoryLabels[category]?.text || titleCase(category)}</span>
                                 </h2>
                               </div>
                             </div>
@@ -525,9 +510,9 @@ export default function TableMenuView({
                                 type="button"
                                 onClick={() => setActiveCategory(category)}
                                 className="flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-bold text-[var(--brand-primary,#EA601A)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)]"
-                                aria-label={`View all ${category} items`}
+                                aria-label={t("menu.itemCount", { count: categoryItems.length })}
                               >
-                                View all
+                                {t("common.viewAll")}
                                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
                               </button>
                             )}
@@ -555,12 +540,12 @@ export default function TableMenuView({
                   <div className="mb-6 flex items-end justify-between gap-4">
                     <div>
                       <h2 id="filtered-menu-heading" className="text-2xl font-black text-foreground sm:text-3xl">
-                        {normalizedSearch ? "Search results" : titleCase(activeCategory)}
+                        {normalizedSearch ? t("menu.searchResults") : titleCase(activeCategory)}
                       </h2>
                       <p className="mt-1 text-sm font-medium text-muted-foreground">
                         {normalizedSearch
-                          ? `${filteredItems.length} ${filteredItems.length === 1 ? "item" : "items"} matching “${searchQuery.trim()}”`
-                          : `${filteredItems.length} ${filteredItems.length === 1 ? "item" : "items"}`}
+                          ? t("menu.matchingResults", { count: filteredItems.length, query: searchQuery.trim() })
+                          : t("menu.itemCount", { count: filteredItems.length })}
                       </p>
                     </div>
                   </div>
@@ -585,12 +570,12 @@ export default function TableMenuView({
                     <Search className="h-9 w-9 text-muted-foreground" aria-hidden="true" />
                   </div>
                   <h2 id="no-results-title" className="text-2xl font-black text-foreground">
-                    {normalizedSearch ? "No matching menu items" : `No ${activeCategory} available`}
+                    {normalizedSearch ? t("menu.noMatchingItems") : t("menu.noCategoryAvailable", { category: activeCategory })}
                   </h2>
                   <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
                     {normalizedSearch
-                      ? "Try another search term or clear the search to browse the full menu."
-                      : "Browse another category to find something else."}
+                      ? t("menu.searchGuidance")
+                      : t("menu.categoryGuidance")}
                   </p>
                   <button
                     type="button"
@@ -600,7 +585,7 @@ export default function TableMenuView({
                     }}
                     className="mt-6 min-h-11 rounded-full border border-border bg-background px-5 font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)]"
                   >
-                    {normalizedSearch ? "Clear search" : "Browse all"}
+                    {normalizedSearch ? t("menu.clearSearchAction") : t("menu.browseAll")}
                   </button>
                 </section>
               )}
@@ -626,7 +611,7 @@ export default function TableMenuView({
         )}
 
         <ItemDetailSheet
-          item={selectedItem}
+          item={menuItems.find(item => item.id === selectedItem?.id) || selectedItem}
           isOpen={isDetailOpen}
           onClose={() => setIsDetailOpen(false)}
           currency={restaurant?.currency}

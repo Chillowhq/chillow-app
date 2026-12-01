@@ -2,11 +2,13 @@
 
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Cake, Coffee, LayoutGrid, Soup, Utensils } from "lucide-react"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface CategoryTabsProps {
   categories: string[]
   activeCategory: string
   onCategoryChange: (category: string) => void
+  categoryLabels?: Record<string, { text: string; lang?: string }>
 }
 
 const categoryIcons: Record<string, React.ReactNode> = {
@@ -17,7 +19,8 @@ const categoryIcons: Record<string, React.ReactNode> = {
   beverages: <Coffee className="h-5 w-5" />,
 }
 
-export default function CategoryTabs({ categories, activeCategory, onCategoryChange }: CategoryTabsProps) {
+export default function CategoryTabs({ categories, activeCategory, onCategoryChange, categoryLabels }: CategoryTabsProps) {
+  const { t } = useGuestTranslation()
   return (
     <ScrollArea className="w-full">
       <div className="flex gap-2.5 py-3">
@@ -41,7 +44,7 @@ export default function CategoryTabs({ categories, activeCategory, onCategoryCha
             >
               <span className="relative z-10 flex items-center gap-2">
                 {categoryIcons[normalizedCategory]}
-                {category.charAt(0).toUpperCase() + category.slice(1)}
+                <span lang={categoryLabels?.[category]?.lang}>{normalizedCategory === "all" ? t("menu.browseAll") : categoryLabels?.[category]?.text || category.charAt(0).toUpperCase() + category.slice(1)}</span>
               </span>
             </button>
           )

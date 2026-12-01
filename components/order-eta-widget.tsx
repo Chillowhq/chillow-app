@@ -11,11 +11,12 @@ import {
   getCustomerOrderPresentation,
 } from "@/lib/customer-order-progress"
 import type { CustomerOrderProgress } from "@/lib/customer-order-progress"
-import { formatCountdown, formatAbsoluteTime } from "@/lib/order-eta"
+import { formatCountdown } from "@/lib/order-eta"
 import { ensureSessionId, getTableToken, isTableSessionValid, getSessionInstanceId } from "@/lib/guest-session"
 import { useEventSource } from "@/hooks/use-event-source"
 import { useFloatingWidgetPosition } from "@/hooks/use-floating-widget-position"
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 const WIDGET_STATUSES = new Set(["placed", "in_progress", "preparing", "ready"])
 const TERMINAL_STATUSES = new Set(["cancelled", "completed", "served"])
@@ -23,6 +24,7 @@ const TERMINAL_STATUSES = new Set(["cancelled", "completed", "served"])
 type OrderEta = {
   orderId: string
   businessId?: string | null
+  servicePointId?: string | null
   servicePointLabel?: string
   status: string
   sessionId?: string | null
@@ -57,21 +59,11 @@ function getMyOrderIds(businessId: string, servicePointId: string) {
 }
 
 function getStoredOrdersKey(businessId: string, servicePointId: string) {
-  return `quickserve_order_eta_orders_${businessId}_${servicePointId}`
+  return `quickserve_order_eta_orders_${businessId}_${servicePointId}_${getSessionInstanceId(servicePointId)}`
 }
 
 function getCollapsedOrdersKey(businessId: string, servicePointId: string) {
-  return `quickserve_order_eta_collapsed_${businessId}_${servicePointId}`
-}
-
-function readStoredOrders(businessId: string, servicePointId: string) {
-  try {
-    const stored = localStorage.getItem(getStoredOrdersKey(businessId, servicePointId))
-    const parsed = stored ? JSON.parse(stored) : []
-    return Array.isArray(parsed) ? (parsed as OrderEta[]) : []
-  } catch {
-    return []
-  }
+  return `quickserve_order_eta_collapsed_${businessId}_${servicePointId}_${getSessionInstanceId(servicePointId)}`
 }
 
 function saveStoredOrders(businessId: string, servicePointId: string, orders: OrderEta[]) {
@@ -113,6 +105,7 @@ function shouldKeepWidgetOrder(order: OrderEta) {
 function normalizeWidgetOrders(orders: OrderEta[], businessId: string, servicePointId: string, sessionId: string | null) {
   return orders
     .filter(shouldKeepWidgetOrder)
+    .filter(order => order.businessId === businessId && order.servicePointId === servicePointId)
     .filter((order) => isOwnOrder(order, businessId, servicePointId, sessionId))
     .sort((a, b) => getCreatedTime(b) - getCreatedTime(a))
 }
@@ -124,14 +117,14 @@ function isOwnOrder(order: OrderEta, businessId: string, servicePointId: string,
   return myOrderIds.includes(order.orderId)
 }
 
-function getStatusCopy(order: OrderEta, nowMs = Date.now()) {
+function getStatusCopy(order: OrderEta, t: (key: string, values?: Record<string, string | number>) => string, nowMs = Date.now()) {
   const progress = getCustomerOrderProgress(order)
   const presentation = getCustomerOrderPresentation(progress, nowMs)
 
   // 1. Cancelled
   if (order.status === "cancelled") {
     return {
-      title: "Order Cancelled",
+      title: t("orders.cancelled"),
       subtitle: null,
       ringColor: "text-red-500",
       bgRingColor: "text-red-100 dark:text-red-950",
@@ -144,8 +137,8 @@ function getStatusCopy(order: OrderEta, nowMs = Date.now()) {
   // 2. Ready
   if (order.status === "ready") {
     return {
-      title: presentation.headline,
-      subtitle: presentation.secondaryMessage,
+      title: t("orders.ready"),
+      subtitle: null,
       ringColor: "text-green-500",
       bgRingColor: "text-green-100 dark:text-green-950",
       isReady: true,
@@ -157,8 +150,12 @@ function getStatusCopy(order: OrderEta, nowMs = Date.now()) {
   // 3. In Progress / Preparing
   if (order.status === "in_progress" || order.status === "preparing") {
     return {
-      title: presentation.headline,
-      subtitle: presentation.secondaryMessage,
+      title: presentation.isExtendedPreparation ? t("orders.stillPreparing") : t("orders.inProgress"),
+      subtitle: presentation.isExtendedPreparation
+        ? t(progress.stationContext.food.state === "preparing" && progress.stationContext.drinks.state === "preparing"
+          ? "orders.foodAndDrinksPreparing"
+          : progress.stationContext.food.state === "preparing" ? "orders.foodPreparing" : "orders.drinksPreparing")
+        : null,
       ringColor: "text-orange-500",
       bgRingColor: "text-orange-100 dark:text-orange-950",
       isReady: false,
@@ -169,8 +166,8 @@ function getStatusCopy(order: OrderEta, nowMs = Date.now()) {
 
   // 4. Placed
   return {
-    title: presentation.headline,
-    subtitle: presentation.secondaryMessage,
+    title: t("orders.placed"),
+    subtitle: t("orders.waitingForPreparation"),
     ringColor: "text-slate-400 dark:text-slate-500",
     bgRingColor: "text-slate-100 dark:text-slate-800",
     isReady: false,
@@ -263,6 +260,29 @@ function DraggableOrderEtaButton({
 
 export default function OrderEtaWidget() {
   const params = useParams()
+  const searchParams = useSearchParams()
+  const servicePointId = String(params.servicePointId || "")
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const update = () => refresh(value => value + 1)
+    const timer = window.setInterval(update, 1000)
+    window.addEventListener("qs:guest-visit-changed", update)
+    window.addEventListener("storage", update)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("qs:guest-visit-changed", update)
+      window.removeEventListener("storage", update)
+    }
+  }, [])
+  const businessId = searchParams.get("businessId") || getBusinessId()
+  const token = getTableToken(servicePointId)
+  const visit = getSessionInstanceId(servicePointId)
+  if (!businessId || !token || !visit) return null
+  return <CurrentVisitOrderEtaWidget key={JSON.stringify([businessId, servicePointId, visit, token, ensureSessionId()])} />
+}
+
+function CurrentVisitOrderEtaWidget() {
+  const params = useParams()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -270,6 +290,7 @@ export default function OrderEtaWidget() {
   const requestedOrderId = searchParams.get("orderId")
 
   const { branding } = useCustomerTheme()
+  const { t, formatTime } = useGuestLanguage()
 
   const [businessId, setBusinessId] = useState("")
   const [sessionId, setSessionId] = useState<string | null>(null)
@@ -279,6 +300,15 @@ export default function OrderEtaWidget() {
   const [nowMs, setNowMs] = useState(Date.now())
   const [isSessionValid, setIsSessionValid] = useState(false)
   const [hasLoadedPersistedOrders, setHasLoadedPersistedOrders] = useState(false)
+  const [isAuthorized, setIsAuthorized] = useState(false)
+  const requestGeneration = useRef(0)
+  const snapshotController = useRef<AbortController | null>(null)
+  const mounted = useRef(false)
+  const authorizedIds = useRef(new Set<string>())
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; snapshotController.current?.abort() }
+  }, [])
   const processedNewOrdersRef = useRef<Set<string>>(new Set())
   const collapsedOrderIdsRef = useRef<Set<string>>(new Set())
 
@@ -294,9 +324,9 @@ export default function OrderEtaWidget() {
   useEffect(() => {
     if (!businessId || !servicePointId) return
 
-    const restoredOrders = normalizeWidgetOrders(readStoredOrders(businessId, servicePointId), businessId, servicePointId, sessionId)
     collapsedOrderIdsRef.current = new Set(readCollapsedOrderIds(businessId, servicePointId))
-    setActiveOrders((prev) => (prev.length > 0 ? prev : restoredOrders))
+    // Browser persistence is presentation state. Only the authorized snapshot
+    // may establish active orders, including after refresh or network failure.
     setHasLoadedPersistedOrders(true)
   }, [businessId, sessionId, servicePointId])
 
@@ -306,22 +336,38 @@ export default function OrderEtaWidget() {
   }, [activeOrders, businessId, hasLoadedPersistedOrders, servicePointId])
 
   const fetchActiveOrders = useCallback(async () => {
-    if (!businessId || !servicePointId || !sessionId) return
+    if (!mounted.current || !businessId || !servicePointId || !sessionId) return
     const currentToken = getTableToken(servicePointId)
     if (!currentToken) return
+    const generation = ++requestGeneration.current
+    snapshotController.current?.abort()
+    const controller = new AbortController()
+    snapshotController.current = controller
 
     try {
       const res = await apiClient.get("/orders/current", {
+        signal: controller.signal,
         params: { businessId, sessionId },
         headers: { "x-table-session-token": currentToken },
       })
       const orders: OrderEta[] = res.data || []
+      if (!mounted.current || controller.signal.aborted || generation !== requestGeneration.current || getTableToken(servicePointId) !== currentToken) return
+      authorizedIds.current = new Set(orders.map(order => order.orderId))
 
       const active = normalizeWidgetOrders(orders, businessId, servicePointId, sessionId)
 
       setActiveOrders(active)
+      setIsAuthorized(true)
     } catch (err) {
-      console.error("[OrderEtaWidget] Failed to fetch active orders", err)
+      if (!mounted.current || generation !== requestGeneration.current) return
+      setIsAuthorized(false)
+      setActiveOrders([])
+      setCancelledOrder(null)
+      const failure = err as { response?: { status?: number }; code?: string }
+      console.warn("[OrderEtaWidget] Active-order verification unavailable", {
+        status: failure?.response?.status || null,
+        code: failure?.code || null,
+      })
     }
   }, [businessId, sessionId, servicePointId])
 
@@ -331,8 +377,14 @@ export default function OrderEtaWidget() {
       return
     }
 
+    if (!mounted.current) return
+    if (!authorizedIds.current.has(incoming.orderId)) {
+      void fetchActiveOrders()
+      return
+    }
+
     if (!businessId || !servicePointId) return
-    if (incoming.businessId && incoming.businessId !== businessId) return
+    if (incoming.businessId !== businessId || incoming.servicePointId !== servicePointId) return
     if (!isOwnOrder(incoming, businessId, servicePointId, sessionId)) return
 
     setNowMs(Date.now())
@@ -450,14 +502,14 @@ export default function OrderEtaWidget() {
     setIsExpanded(false)
   }, [businessId, servicePointId, visibleOrders])
 
-  if (!cancelledOrder && (visibleOrders.length === 0 || !businessId || !servicePointId)) return null
-
-  const handleViewOrder = (orderId: string) => {
+  const handleViewOrder = useCallback((event: { currentTarget: HTMLButtonElement }) => {
+    const orderId = event.currentTarget.dataset.orderId
+    if (!orderId) return
     collapsedOrderIdsRef.current.add(orderId)
     if (businessId && servicePointId) saveCollapsedOrderIds(businessId, servicePointId, collapsedOrderIdsRef.current)
     setIsExpanded(false)
     router.push(`/s/${servicePointId}/status?orderId=${encodeURIComponent(orderId)}&businessId=${encodeURIComponent(businessId)}&scope=current`)
-  }
+  }, [businessId, router, servicePointId])
 
   const handleCallWaiter = () => {
     visibleOrders.forEach((order) => collapsedOrderIdsRef.current.add(order.orderId))
@@ -465,6 +517,8 @@ export default function OrderEtaWidget() {
     setIsExpanded(false)
     router.push(`/s/${servicePointId}/waitstaff-request?businessId=${encodeURIComponent(businessId)}&reason=${encodeURIComponent("Delayed order")}`)
   }
+
+  if (!isAuthorized || !cancelledOrder && (visibleOrders.length === 0 || !businessId || !servicePointId)) return null
 
   if (cancelledOrder) {
     return (
@@ -491,8 +545,8 @@ export default function OrderEtaWidget() {
               <XCircle className="h-16 w-16" />
             </div>
             <div className="animate-in fade-in duration-500 flex flex-col items-center">
-              <h2 className="mb-1 text-xl font-black text-foreground tracking-tight">Order cancelled</h2>
-              <p className="text-sm font-medium text-muted-foreground">This order was cancelled</p>
+              <h2 className="mb-1 text-xl font-black text-foreground tracking-tight">{t("orders.cancelled")}</h2>
+              <p className="text-sm font-medium text-muted-foreground">{t("orders.cancelledBeforePreparation")}</p>
             </div>
           </div>
         </div>
@@ -507,15 +561,15 @@ export default function OrderEtaWidget() {
         <DraggableOrderEtaButton
           onOpen={expandWidget}
           layoutKey="multiple"
-          ariaLabel={`Open ${visibleOrders.length} active orders. Drag to reposition.`}
+          ariaLabel={t("orders.yourOrders")}
           className="flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 px-4 py-3 shadow-2xl backdrop-blur-xl transition-[box-shadow,border-color,background-color] hover:shadow-[0_16px_36px_rgba(15,23,42,.22)] active:opacity-90 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)]"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand-muted,var(--primary))] text-[var(--brand-primary,var(--color-primary))]">
             <Utensils className="h-4 w-4" />
           </div>
           <div className="flex flex-col items-start">
-            <span className="text-sm font-black text-foreground">{visibleOrders.length} Orders</span>
-            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">Active</span>
+            <span className="text-sm font-black text-foreground">{t("common.items", { count: visibleOrders.length })}</span>
+            <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider">{t("orders.inProgress")}</span>
           </div>
         </DraggableOrderEtaButton>
       )
@@ -529,7 +583,7 @@ export default function OrderEtaWidget() {
     const countdown = hasOverallEta
       ? formatCountdown(presentation.overallEstimatedReadyAt, nowMs)
       : null
-    const copy = getStatusCopy(order, nowMs)
+    const copy = getStatusCopy(order, t, nowMs)
     const progress = calculateProgress(order, nowMs)
     const strokeDashoffset = CIRCLE_CIRCUMFERENCE - (progress / 100) * CIRCLE_CIRCUMFERENCE
 
@@ -539,7 +593,7 @@ export default function OrderEtaWidget() {
         // A status change can change the compact button's width. Reapply the
         // saved edge-relative coordinates after that layout change.
         layoutKey={`single:${order.status}`}
-        ariaLabel="Open your active order. Drag to reposition."
+          ariaLabel={t("orders.status")}
         className={`flex items-center gap-3 rounded-full border-2 border-[var(--brand-secondary,#2B304C)] bg-background/95 pr-5 pl-2 py-2 shadow-2xl backdrop-blur-xl transition-[box-shadow,border-color,background-color] hover:shadow-[0_16px_36px_rgba(15,23,42,.22)] active:opacity-90 motion-reduce:transition-none dark:border-[var(--brand-secondary,#4A5568)] ${copy.isReady ? "border-green-500/30 dark:border-green-500/30" : ""}`}
       >
         <div className="relative h-10 w-10 shrink-0">
@@ -568,7 +622,7 @@ export default function OrderEtaWidget() {
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
             {branding?.logoUrl ? (
-              <img src={branding.logoUrl} alt="Logo" className="h-5 w-5 rounded-full object-cover" />
+              <img src={branding.logoUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
             ) : (
               <Utensils className={`h-4 w-4 ${copy.isReady ? "text-green-600" : "text-foreground"}`} />
             )}
@@ -576,10 +630,10 @@ export default function OrderEtaWidget() {
         </div>
         <div className="flex flex-col items-start" key={order.status}>
           <span className={`text-sm font-black animate-in fade-in duration-500 ${copy.isReady ? "text-green-600" : "text-foreground"}`}>
-            {copy.isReady ? "Ready" : countdown || (order.status === "placed" ? "Placed" : "In Progress")}
+            {copy.isReady ? t("orders.ready") : countdown || (order.status === "placed" ? t("orders.placed") : t("orders.inProgress"))}
           </span>
           <span className="text-[10px] font-bold uppercase text-muted-foreground tracking-wider animate-in fade-in duration-500">
-            {copy.isReady || !countdown ? "Tap to view" : "ETA"}
+            {copy.isReady || !countdown ? t("orders.details") : "ETA"}
           </span>
         </div>
       </DraggableOrderEtaButton>
@@ -610,7 +664,7 @@ export default function OrderEtaWidget() {
             )}
             {/* Title area */}
             <div className="flex flex-col items-start">
-              <span className="text-lg font-black text-foreground leading-tight">Active Order</span>
+              <span className="text-lg font-black text-foreground leading-tight">{t("orders.status")}</span>
               {branding?.displayName && (
                 <span className="flex items-center gap-1 text-sm font-semibold text-muted-foreground">
                   {branding.displayName}
@@ -636,27 +690,27 @@ export default function OrderEtaWidget() {
         {/* ── MULTIPLE ORDERS VIEW ──────────────────────────────── */}
         {visibleOrders.length > 1 ? (
           <div className="space-y-3 max-h-[60vh] overflow-y-auto px-5 pb-8">
-            <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Active Orders</p>
+            <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{t("orders.yourOrders")}</p>
             {visibleOrders.map(order => {
               const customerProgress = getCustomerOrderProgress(order)
               const presentation = getCustomerOrderPresentation(customerProgress, nowMs)
               const countdown = presentation.overallEstimatedReadyAt
                 ? formatCountdown(presentation.overallEstimatedReadyAt, nowMs)
                 : null
-              const copy = getStatusCopy(order, nowMs)
+              const copy = getStatusCopy(order, t, nowMs)
               return (
                 <div key={order.orderId} className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4 shadow-sm transition hover:shadow-md">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,hsl(var(--secondary)))]">
                     <ShoppingBag className="h-5 w-5 text-[var(--brand-primary,var(--color-primary))]" />
                   </div>
                   <div className="flex-1 min-w-0" key={order.status}>
-                    <p className="text-sm font-bold text-foreground mb-0.5 truncate animate-in fade-in duration-500">Order #{order.orderId.split("-").pop()}</p>
+                    <p className="text-sm font-bold text-foreground mb-0.5 truncate animate-in fade-in duration-500">{t("common.orderId")} #{order.orderId.split("-").pop()}</p>
                     <p className={`text-xs font-semibold truncate animate-in fade-in duration-500 ${copy.isReady ? "text-green-600" : "text-muted-foreground"}`}>{copy.title}</p>
                   </div>
                   <div className="flex flex-col items-end gap-2 shrink-0" key={order.status + "-time"}>
                     {(copy.isReady || countdown) && (
                       <span className={`text-base font-black tabular-nums animate-in fade-in duration-500 ${copy.isReady ? "text-green-600" : "text-foreground"}`}>
-                        {copy.isReady ? "Ready ✓" : countdown}
+                        {copy.isReady ? `${t("orders.ready")} ✓` : countdown}
                       </span>
                     )}
                     {presentation.assistanceAvailable && (
@@ -664,14 +718,15 @@ export default function OrderEtaWidget() {
                         onClick={handleCallWaiter}
                         className="px-3 py-1 rounded-full border border-border bg-secondary text-foreground text-xs font-bold transition hover:opacity-80 active:scale-95"
                       >
-                        CALL WAITER
+                      {t("waitstaff.requestWaitstaff")}
                       </button>
                     )}
                     <button
-                      onClick={() => handleViewOrder(order.orderId)}
+                      data-order-id={order.orderId}
+                      onClick={handleViewOrder}
                       className="px-3 py-1 rounded-full bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))] text-xs font-bold transition hover:opacity-80 active:scale-95"
                     >
-                      View
+                      {t("orders.details")}
                     </button>
                   </div>
                 </div>
@@ -689,7 +744,7 @@ export default function OrderEtaWidget() {
               ? formatCountdown(presentation.overallEstimatedReadyAt, nowMs)
               : null
             const stationEtas = presentation.stationEtas
-            const copy = getStatusCopy(order, nowMs)
+            const copy = getStatusCopy(order, t, nowMs)
             const progress = calculateProgress(order, nowMs)
 
             // Scaled ring — exact same math as before
@@ -699,10 +754,10 @@ export default function OrderEtaWidget() {
 
             // ── Order journey steps mapped from existing statuses ──────────
             const JOURNEY_STEPS = [
-              { label: "Order Received", icon: ShoppingBag, statuses: ["placed"] },
-              { label: "Preparing", icon: UtensilsCrossed, statuses: ["in_progress", "preparing"] },
-              { label: "Ready", icon: Package, statuses: ["ready"] },
-              { label: "Completed", icon: CheckCircle2, statuses: ["completed", "served"] },
+              { label: t("orders.placed"), icon: ShoppingBag, statuses: ["placed"] },
+              { label: t("orders.inProgress"), icon: UtensilsCrossed, statuses: ["in_progress", "preparing"] },
+              { label: t("orders.ready"), icon: Package, statuses: ["ready"] },
+              { label: t("orders.completed"), icon: CheckCircle2, statuses: ["completed", "served"] },
             ]
             const activeStepIndex = JOURNEY_STEPS.findIndex(s => s.statuses.includes(order.status))
 
@@ -726,7 +781,7 @@ export default function OrderEtaWidget() {
                     <div className="relative z-10 mb-3 flex items-center justify-center gap-1.5">
                       <Clock className="h-3.5 w-3.5 text-[var(--brand-primary,var(--color-primary))]" />
                       <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                        {hasOverallEta ? "Estimated Time Remaining" : "Order Progress"}
+                        {hasOverallEta ? t("orders.status") : t("orders.progress")}
                       </span>
                     </div>
                   )}
@@ -768,20 +823,20 @@ export default function OrderEtaWidget() {
                       {copy.isReady ? (
                         <>
                           <span className="text-4xl">🎉</span>
-                          <span className="mt-2 text-sm font-bold text-green-600 uppercase tracking-widest">Ready</span>
+                          <span className="mt-2 text-sm font-bold text-green-600 uppercase tracking-widest">{t("orders.ready")}</span>
                         </>
                       ) : countdown && order.status !== "placed" ? (
                         <>
                           <span className="text-[2.4rem] font-black text-foreground tabular-nums tracking-tighter leading-none">
                             {countdown}
                           </span>
-                          <span className="mt-1 text-[10px] font-bold uppercase text-muted-foreground tracking-widest">Minutes</span>
+                          <span className="mt-1 text-[10px] font-bold uppercase text-muted-foreground tracking-widest">{t("orders.status")}</span>
                         </>
                       ) : (
                         <>
                           <UtensilsCrossed className="h-10 w-10 text-[var(--brand-primary,var(--color-primary))]" />
                           <span className="mt-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                            {order.status === "placed" ? "Order Received" : "In Progress"}
+                            {order.status === "placed" ? t("orders.placed") : t("orders.inProgress")}
                           </span>
                         </>
                       )}
@@ -797,12 +852,12 @@ export default function OrderEtaWidget() {
 
                     {/* Expected time badge */}
                     {hasOverallEta && !copy.isReady && (() => {
-                      const absTime = formatAbsoluteTime(new Date(presentation.overallEstimatedReadyAt!))
+                      const absTime = formatTime(new Date(presentation.overallEstimatedReadyAt!))
                       if (absTime) {
                         return (
                           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1">
                             <Clock className="h-3 w-3 text-[var(--brand-primary,var(--color-primary))]" />
-                            <span className="text-xs font-bold text-foreground">Expected around {absTime}</span>
+                            <span className="text-xs font-bold text-foreground">{t("orders.expectedAround", { time: absTime })}</span>
                           </div>
                         )
                       }
@@ -816,7 +871,7 @@ export default function OrderEtaWidget() {
                             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1"
                           >
                             <Clock className="h-3 w-3 text-[var(--brand-primary,var(--color-primary))]" />
-                            <span className="text-xs font-bold text-foreground">{eta.label}</span>
+                            <span className="text-xs font-bold text-foreground">{t("orders.stationEta", { station: eta.key === "food" ? t("orders.food") : t("orders.drinks"), count: eta.minutes })}</span>
                           </div>
                         ))}
                       </div>
@@ -875,22 +930,23 @@ export default function OrderEtaWidget() {
                   {copy.showCallWaiter && (
                     <div className="animate-in slide-in-from-bottom-2 fade-in">
                       <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">
-                        Still waiting for preparation to start?
+                        {t("utility.waitingToStart")}
                       </p>
                       <button
                         onClick={handleCallWaiter}
                         className="w-full rounded-2xl bg-secondary py-4 text-sm font-black text-foreground transition hover:opacity-90 active:scale-[0.98]"
                       >
-                        CALL WAITER
+                        {t("waitstaff.requestWaitstaff")}
                       </button>
                     </div>
                   )}
                   <button
-                    onClick={() => handleViewOrder(order.orderId)}
+                    data-order-id={order.orderId}
+                    onClick={handleViewOrder}
                     className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[var(--brand-primary,var(--color-primary))] py-4 text-sm font-black text-white shadow-lg shadow-[var(--brand-primary,var(--color-primary))]/20 transition hover:opacity-90 active:scale-[0.98]"
                   >
                     <Utensils className="h-4 w-4" />
-                    View Order Details
+                    {t("orders.details")}
                   </button>
 
                   {copy.isReady && (
@@ -898,7 +954,7 @@ export default function OrderEtaWidget() {
                       onClick={collapseWidget}
                       className="w-full rounded-2xl border-2 border-border bg-background py-4 text-sm font-black text-muted-foreground transition hover:bg-secondary active:scale-[0.98]"
                     >
-                      Minimize
+                      {t("utility.minimize")}
                     </button>
                   )}
                 </div>

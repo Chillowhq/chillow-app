@@ -5,7 +5,6 @@ import { AlertCircle, Clock, Loader2, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { OrderTimer } from "./order-timer"
 import { apiClient } from "@/lib/axios-config"
-import { formatPrice } from "@/lib/localization"
 import { getBusinessId } from "@/lib/business-info"
 import { useEventSource } from "@/hooks/use-event-source"
 import { OrderHistorySkeleton } from "@/components/customer-loading-skeletons"
@@ -22,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 interface OrderHistoryItem {
   orderId: string
@@ -61,6 +61,7 @@ export default function OrderHistory({
   timezone,
   onEmptyChange,
 }: OrderHistoryProps) {
+  const { t, formatPrice } = useGuestLanguage()
   const router = useRouter()
   const businessId = getBusinessId()
   const deviceSessionId = ensureSessionId()
@@ -81,7 +82,7 @@ export default function OrderHistory({
       setOrders([])
       setHasMore(false)
       setNextCursor(null)
-      setInitialError(!businessId ? "Business not found" : "Session not found")
+      setInitialError("errors.sessionExpired")
       setLoading(false)
       return
     }
@@ -115,9 +116,9 @@ export default function OrderHistory({
       setOrders((previous) => (replace ? page : mergeDistinctOrders(previous, page)))
       setNextCursor(response.data?.nextCursor || null)
       setHasMore(response.data?.hasMore === true)
-    } catch (err: any) {
+    } catch {
       if (controller.signal.aborted || requestId !== requestIdRef.current) return
-      const message = err?.response?.data?.message || "Failed to fetch order history"
+      const message = "errors.unknown"
       if (replace) {
         setOrders([])
         setHasMore(false)
@@ -206,13 +207,13 @@ export default function OrderHistory({
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <AlertCircle className="mb-3 h-12 w-12 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{initialError}</p>
+        <p className="text-sm text-muted-foreground">{t(initialError)}</p>
         <button
           type="button"
           onClick={() => void fetchHistoryPage(null, true)}
           className="mt-4 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
         >
-          Retry
+          {t("common.retry")}
         </button>
       </div>
     )
@@ -223,7 +224,7 @@ export default function OrderHistory({
       {visibleOrders.length === 0 && (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <Clock className="mb-3 h-12 w-12 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">No orders yet</p>
+          <p className="text-sm text-muted-foreground">{t("orders.noOrders")}</p>
         </div>
       )}
 
@@ -243,7 +244,7 @@ export default function OrderHistory({
                 className="flex h-full w-full flex-col items-center justify-center text-white"
               >
                 <Trash2 className="mb-1 h-5 w-5" />
-                <span className="text-xs font-medium">Delete</span>
+                <span className="text-xs font-medium">{t("common.remove")}</span>
               </button>
             </div>
 
@@ -267,14 +268,14 @@ export default function OrderHistory({
                 <div className="flex flex-col items-end">
                   <span className={`mb-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${getStatusColor(order.status)}`}>
                     {order.status === "completed"
-                      ? "Served"
+                      ? t("orders.served")
                       : order.status === "ready"
-                        ? "Ready"
+                        ? t("orders.ready")
                         : order.status === "in_progress"
-                          ? "In Progress"
+                          ? t("orders.inProgress")
                           : order.status === "cancelled"
-                            ? "Cancelled"
-                            : "Placed"}
+                            ? t("orders.cancelled")
+                            : t("orders.placed")}
                   </span>
                   <span className="text-sm font-black text-primary">
                     {formatPrice(order.total, order.currency || currency)}
@@ -295,7 +296,7 @@ export default function OrderHistory({
                   }}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary py-2.5 text-xs font-bold text-foreground transition-all hover:bg-secondary/80 active:scale-95"
                 >
-                  View
+                  {t("orders.details")}
                 </button>
                 <div className="flex-1">
                   <OrderAgainButton orderId={order.orderId} servicePointId={servicePointId} block />
@@ -308,13 +309,13 @@ export default function OrderHistory({
 
       {loadMoreError && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
-          <p className="text-sm text-destructive">{loadMoreError}</p>
+          <p className="text-sm text-destructive">{t(loadMoreError)}</p>
           <button
             type="button"
             onClick={loadMore}
             className="mt-2 text-sm font-semibold text-primary underline underline-offset-4"
           >
-            Retry
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -328,7 +329,7 @@ export default function OrderHistory({
             className="inline-flex min-w-44 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loadingMore ? "Loading more orders…" : "Load More Orders"}
+            {loadingMore ? t("orders.loading") : t("utility.loadMoreOrders")}
           </button>
         </div>
       )}
@@ -336,15 +337,15 @@ export default function OrderHistory({
       <AlertDialog open={!!orderToDelete} onOpenChange={(open) => !open && setOrderToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this order from history?</AlertDialogTitle>
+            <AlertDialogTitle>{t("utility.removeOrder")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The order will be removed from your device.
+              {t("utility.removeOrderDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex gap-3">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleHideOrder} className="bg-red-600 text-white hover:bg-red-700">
-              Delete
+              {t("common.remove")}
             </AlertDialogAction>
           </div>
         </AlertDialogContent>

@@ -73,6 +73,6 @@ test("one persisted cart is isolated by actor, business, and ServicePoint", () =
 test("the shared menu establishes actor context without staff guest-session side effects", () => {
   assert.match(menuView, /actor: isWaiterMode \? "waitstaff" : "customer"/)
   assert.match(menuView, /businessId,[\s\S]*servicePointId,/)
-  assert.match(menuView, /if \(!isWaiterMode && businessId\) saveBusinessId\(businessId\)/)
+  assert.match(menuView, /if \(!isWaiterMode && businessId\) \{\s*saveBusinessId\(businessId\)/)
   assert.match(menuView, /if \(isWaiterMode\) return[\s\S]*ensureSessionId\(\)/)
 })

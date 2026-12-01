@@ -117,7 +117,7 @@ test("expired station estimates do not clamp to about one minute", () => {
 
   assert.deepEqual(
     getStationEtaLabels(projected, Date.parse("2026-09-04T12:09:00.001Z")),
-    [{ key: "drinks", label: "Drinks: about 1 min" }],
+    [{ key: "drinks", minutes: 1 }],
   )
   assert.deepEqual(
     getStationEtaLabels(projected, Date.parse("2026-09-04T12:10:00.000Z")),
@@ -167,8 +167,8 @@ test("customer surfaces consume the shared presentation and delayed-order waiter
   assert.match(widget, /getCustomerOrderPresentation/)
   assert.match(status, /getCustomerOrderPresentation/)
   assert.match(widget, /encodeURIComponent\("Delayed order"\)/)
-  assert.match(widget, />\s*CALL WAITER\s*</)
-  assert.ok(widget.indexOf("CALL WAITER") < widget.indexOf("View Order Details"))
+  assert.match(widget, /t\("waitstaff\.requestWaitstaff"\)/)
+  assert.ok(widget.lastIndexOf('t("waitstaff.requestWaitstaff")') < widget.lastIndexOf('t("orders.details")'))
   assert.match(widget, /layoutKey=\{`single:\$\{order\.status\}`\}/)
   assert.doesNotMatch(widget, /motion-safe:animate-bounce/)
   assert.doesNotMatch(widget, /hover:scale-105/)

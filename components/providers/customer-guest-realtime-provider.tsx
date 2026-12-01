@@ -14,6 +14,7 @@ import { useCustomerNotifications } from "@/hooks/use-customer-notifications"
 import { useWaitstaffRequest } from "@/hooks/use-waitstaff-request"
 import { getBusinessId } from "@/lib/business-info"
 import { getSessionInstanceId } from "@/lib/guest-session"
+import { GuestEventSourceProvider } from "./guest-event-source-provider"
 import type { WaitstaffNotificationSource } from "@/lib/waitstaff-customer-notification-reconciliation"
 import type { IncomingWaiterCall } from "@/lib/waitstaff-request-reconciliation"
 
@@ -124,13 +125,15 @@ export function CustomerGuestRealtimeProvider({ children }: { children: ReactNod
   }, [refreshGuestVisit])
 
   return (
-    <CustomerGuestRealtimeRuntime
-      key={runtimeKey}
-      servicePointId={servicePointId}
-      refreshGuestVisit={refreshGuestVisit}
-    >
-      {children}
-    </CustomerGuestRealtimeRuntime>
+    <GuestEventSourceProvider servicePointId={servicePointId}>
+      <CustomerGuestRealtimeRuntime
+        key={runtimeKey}
+        servicePointId={servicePointId}
+        refreshGuestVisit={refreshGuestVisit}
+      >
+        {children}
+      </CustomerGuestRealtimeRuntime>
+    </GuestEventSourceProvider>
   )
 }
 

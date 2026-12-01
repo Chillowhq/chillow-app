@@ -1,4 +1,7 @@
+"use client"
+
 import type { ReactNode } from "react"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -12,9 +15,19 @@ function LoadingRegion({
   className?: string
   children: ReactNode
 }) {
+  const { t } = useGuestTranslation()
+  const guestLabelKeys: Record<string, string> = {
+    "Loading menu": "loading.menu",
+    "Loading order summary": "loading.summary",
+    "Loading order status": "loading.status",
+    "Loading order history": "loading.history",
+    "Loading waiter request": "loading.waitstaff",
+    "Loading order details": "loading.details",
+    "Loading order confirmation": "loading.confirmation",
+  }
   return (
     <div role="status" aria-live="polite" aria-busy="true" className={className}>
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{guestLabelKeys[label] ? t(guestLabelKeys[label]) : label}</span>
       <div aria-hidden="true">{children}</div>
     </div>
   )

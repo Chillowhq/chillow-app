@@ -4,10 +4,9 @@ import { useCallback, useEffect, useState } from "react"
 import { useSearchParams, useParams, useRouter } from "next/navigation"
 import { ArrowLeft, Clock, CircleCheck as CheckCircle2, ChefHat, Truck, ClipboardList, CircleAlert as AlertCircle, XCircle } from "lucide-react"
 import { apiClient } from "@/lib/axios-config"
+import { usePublicBusinessConfig } from "@/components/providers/guest-public-config-provider"
 import { OrderTimer } from "@/components/order-timer"
 import { getCustomerOrderPresentation, getCustomerOrderProgress } from "@/lib/customer-order-progress"
-import { formatAbsoluteTime } from "@/lib/order-eta"
-import { formatPrice } from "@/lib/localization"
 import { getBusinessId } from "@/lib/business-info"
 import { getServicePointTerm } from "@/contexts/BusinessContext"
 import { FeedbackModal } from "@/components/feedback-modal"
@@ -17,8 +16,10 @@ import ReceiptModal from "@/components/receipt-modal"
 import OrderAgainButton from "@/components/order-again-button"
 import { toast } from "sonner"
 import { OrderStatusSkeleton } from "@/components/customer-loading-skeletons"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 export default function TableOrderStatusPage() {
+  const { t, formatPrice, formatTime } = useGuestLanguage()
   const router = useRouter()
   const params = useParams()
   const servicePointId = params.servicePointId as string
@@ -28,7 +29,7 @@ export default function TableOrderStatusPage() {
   const isHistoricalView = searchParams.get("scope") === "history"
 
   const [order, setOrder] = useState<any>(null)
-  const [restaurant, setRestaurant] = useState<any>(null)
+  const { data: restaurant } = usePublicBusinessConfig()
   const [loading, setLoading] = useState(true)
   const [nowMs, setNowMs] = useState(Date.now())
   
@@ -82,11 +83,6 @@ export default function TableOrderStatusPage() {
       return
     }
 
-    // Fetch restaurant settings once (for callWaiterEnabled)
-    apiClient.get(`/public/business-config?businessId=${getBusinessId()}`)
-      .then(res => setRestaurant(res.data))
-      .catch(() => { })
-
     void fetchOrder()
   }, [fetchOrder, orderId])
 
@@ -123,10 +119,10 @@ export default function TableOrderStatusPage() {
     if (!orderId) return
     try {
       await apiClient.patch(`/orders/${orderId}/receipt-email`, { email, sessionId: ensureSessionId(), marketingConsent })
-      toast.success("Receipt changed successfully!")
+      toast.success(t("receipt.changed"))
     } catch (err) {
       console.error("Failed to save receipt email", err)
-      toast.error("Failed to change receipt. Please try again.")
+      toast.error(t("receipt.changeFailed"))
     }
   }
 
@@ -156,12 +152,12 @@ export default function TableOrderStatusPage() {
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case "placed":      return "Order Placed"
-      case "in_progress": return "In Progress"
-      case "ready":       return "Ready"
-      case "completed":   return "Served"
-      case "cancelled":   return "Order Cancelled"
-      default:            return "Processing"
+      case "placed":      return t("orders.placed")
+      case "in_progress": return t("orders.inProgress")
+      case "ready":       return t("orders.ready")
+      case "completed":   return t("orders.served")
+      case "cancelled":   return t("orders.cancelled")
+      default:            return t("orders.processing")
     }
   }
 
@@ -177,9 +173,9 @@ export default function TableOrderStatusPage() {
               className="flex items-center gap-2 text-[var(--brand-primary,var(--color-primary))] hover:opacity-80 transition-opacity duration-200 mb-4"
             >
               <ArrowLeft className="w-5 h-5" />
-              <span className="font-medium">Back</span>
+              <span className="font-medium">{t("common.back")}</span>
             </button>
-            <h1 className="text-2xl font-bold text-foreground">Order Status</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("orders.status")}</h1>
           </div>
         </header>
 
@@ -188,14 +184,14 @@ export default function TableOrderStatusPage() {
             <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
               <ClipboardList className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground mb-2">No Order Selected</h3>
-            <p className="text-muted-foreground mb-6">Open Order Status from your confirmation screen.</p>
+            <h3 className="text-lg font-semibold text-foreground mb-2">{t("orders.noOrderSelected")}</h3>
+            <p className="text-muted-foreground mb-6">{t("orders.noOrderSelectedDescription")}</p>
             {/* Dynamic table back link */}
             <button
               onClick={() => router.back()}
               className="px-6 py-2 bg-[var(--brand-primary,var(--color-primary))] text-white rounded-lg hover:opacity-90 transition-opacity"
             >
-              Back
+              {t("common.back")}
             </button>
           </div>
         </div>
@@ -217,9 +213,9 @@ export default function TableOrderStatusPage() {
               className="flex items-center gap-2 text-[var(--brand-primary,var(--color-primary))] hover:opacity-80 transition-opacity duration-200 mb-4"
             >
               <ArrowLeft className="w-5 h-5" />
-              <span className="font-medium">Back</span>
+              <span className="font-medium">{t("common.back")}</span>
             </button>
-            <h1 className="text-2xl font-bold text-foreground">Order Status</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("orders.status")}</h1>
           </div>
         </header>
         <div className="max-w-2xl mx-auto px-4 py-8">
@@ -227,14 +223,14 @@ export default function TableOrderStatusPage() {
             <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
               <AlertCircle className="w-8 h-8 text-destructive" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground mb-2">Order Not Found</h3>
-            <p className="text-muted-foreground mb-6">We could not retrieve your order details.</p>
+            <h3 className="text-lg font-semibold text-foreground mb-2">{t("orders.notFound")}</h3>
+            <p className="text-muted-foreground mb-6">{t("orders.notFoundDescription")}</p>
             {/* Dynamic table back link */}
             <button
               onClick={() => router.back()}
               className="px-6 py-2 bg-[var(--brand-primary,var(--color-primary))] text-white rounded-lg hover:opacity-90 transition-opacity"
             >
-              Back
+              {t("common.back")}
             </button>
           </div>
         </div>
@@ -261,6 +257,18 @@ export default function TableOrderStatusPage() {
   const customerProgress = getCustomerOrderProgress(order)
   const presentation = getCustomerOrderPresentation(customerProgress, nowMs)
   const stationEtas = presentation.stationEtas
+  const progressHeadline = presentation.isExtendedPreparation
+    ? t("orders.stillPreparing")
+    : order.status === "placed"
+      ? t("orders.confirmed")
+      : getStatusText(order.status)
+  const progressSecondaryMessage = presentation.isExtendedPreparation
+    ? customerProgress.stationContext.food.state === "preparing" && customerProgress.stationContext.drinks.state === "preparing"
+      ? t("orders.foodAndDrinksPreparing")
+      : customerProgress.stationContext.food.state === "preparing"
+        ? t("orders.foodPreparing")
+        : t("orders.drinksPreparing")
+    : order.status === "placed" ? t("orders.waitingForPreparation") : null
 
   return (
     <main className="min-h-screen bg-background">
@@ -272,9 +280,9 @@ export default function TableOrderStatusPage() {
             className="flex items-center gap-2 text-[var(--brand-primary,var(--color-primary))] hover:opacity-80 transition-opacity duration-200 mb-4"
           >
             <ArrowLeft className="w-5 h-5" />
-            <span className="font-medium">Back</span>
+            <span className="font-medium">{t("common.back")}</span>
           </button>
-          <h1 className="text-2xl font-bold text-foreground">{isHistoricalView ? "Order Details" : "Order Status"}</h1>
+          <h1 className="text-2xl font-bold text-foreground">{isHistoricalView ? t("orders.details") : t("orders.status")}</h1>
         </div>
       </header>
 
@@ -284,7 +292,7 @@ export default function TableOrderStatusPage() {
           {/* Top Section: Header & Payment */}
           <div className="flex justify-between items-start mb-8 pb-6 border-b border-border/40">
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-1">Order ID</p>
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-black mb-1">{t("common.orderId")}</p>
               <h3 className="font-bold text-lg text-foreground tracking-tight mb-3">{order.orderId}</h3>
               <div className="flex items-center gap-3">
                 <div className="inline-flex items-center justify-center bg-[var(--brand-muted,var(--primary))] text-[var(--brand-primary,var(--color-primary))] font-black text-xs px-2.5 py-1 rounded-lg">
@@ -299,24 +307,24 @@ export default function TableOrderStatusPage() {
 
             <div className="text-right flex flex-col items-end">
               <p className="text-[10px] uppercase tracking-widest text-muted-
-              foreground font-black mb-1">Total</p>
+              foreground font-black mb-1">{t("common.total")}</p>
               <p className="font-black text-2xl text-[var(--brand-primary,var(--color-primary))] leading-none tracking-tight mb-2.5">
                 {formatPrice(order.total || 0, order.currency)}
               </p>
               {tipAmount > 0 && (
                 <p className="mb-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  Tip {formatPrice(tipAmount, order.currency)}
+                  {t("common.tip")} {formatPrice(tipAmount, order.currency)}
                 </p>
               )}
               <div className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${order.paymentStatus === 'paid' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${order.paymentStatus === 'paid' ? 'bg-green-500' : 'bg-amber-500'}`} />
-                {order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
+                {order.paymentStatus === 'paid' ? t("common.paid") : t("common.unpaid")}
               </div>
             </div>
           </div>
 
           <div className="mb-8 pb-8 border-b border-border/40">
-            <p className="text-[10px] font-black text-muted-foreground mb-6 uppercase tracking-widest text-center">Order Progress</p>
+            <p className="text-[10px] font-black text-muted-foreground mb-6 uppercase tracking-widest text-center">{t("orders.progress")}</p>
 
             {/* Cancelled — replace progress tracker entirely */}
             {isCancelled ? (
@@ -327,7 +335,7 @@ export default function TableOrderStatusPage() {
                     <div className="w-8 h-8 rounded-full bg-[var(--brand-primary,var(--color-primary))] flex items-center justify-center text-white shrink-0">
                       <CheckCircle2 className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-semibold text-foreground whitespace-nowrap">Placed</span>
+                    <span className="text-xs font-semibold text-foreground whitespace-nowrap">{t("orders.placed")}</span>
                   </div>
 
                   <div className="h-0.5 w-8 sm:w-12 bg-border rounded-full shrink-0" />
@@ -337,17 +345,17 @@ export default function TableOrderStatusPage() {
                     <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
                       <XCircle className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">Cancelled</span>
+                    <span className="text-xs font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">{t("orders.cancelled")}</span>
                   </div>
                 </div>
                 {/* Explanation card */}
                 <div className="w-full mt-2 p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 rounded-2xl">
                   <p className="text-sm font-semibold text-red-700 dark:text-red-400 text-center leading-relaxed">
-                    This order was cancelled before preparation began.
+                    {t("orders.cancelledBeforePreparation")}
                   </p>
                   {order.paymentStatus !== "paid" && (
                     <p className="text-xs text-red-600/70 dark:text-red-400/70 text-center mt-1">
-                      No payment has been taken.
+                      {t("orders.noPaymentTaken")}
                     </p>
                   )}
                 </div>
@@ -362,7 +370,7 @@ export default function TableOrderStatusPage() {
                   >
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
-                  <p className="text-[10px] font-medium text-center text-foreground">Placed</p>
+                  <p className="text-[10px] font-medium text-center text-foreground">{t("orders.placed")}</p>
                 </div>
 
                 <div
@@ -376,7 +384,7 @@ export default function TableOrderStatusPage() {
                   >
                     <ChefHat className="w-4 h-4" />
                   </div>
-                  <p className="text-[10px] font-medium text-center text-foreground">In Progress</p>
+                  <p className="text-[10px] font-medium text-center text-foreground">{t("orders.inProgress")}</p>
                 </div>
 
                 <div
@@ -390,7 +398,7 @@ export default function TableOrderStatusPage() {
                   >
                     <Truck className="w-4 h-4" />
                   </div>
-                  <p className="text-[10px] font-medium text-center text-foreground">Ready</p>
+                  <p className="text-[10px] font-medium text-center text-foreground">{t("orders.ready")}</p>
                 </div>
 
                 <div
@@ -404,7 +412,7 @@ export default function TableOrderStatusPage() {
                   >
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
-                  <p className="text-[10px] font-medium text-center text-foreground">Served</p>
+                  <p className="text-[10px] font-medium text-center text-foreground">{t("orders.served")}</p>
                 </div>
               </div>
             )}
@@ -420,18 +428,18 @@ export default function TableOrderStatusPage() {
                 <span className="tracking-wide">{getStatusText(order.status)}</span>
               </div>
               <p className="text-center text-sm font-semibold leading-relaxed text-muted-foreground">
-                {presentation.headline}
+                {progressHeadline}
               </p>
-              {presentation.secondaryMessage && (
+              {progressSecondaryMessage && (
                 <p className="text-center text-sm font-medium leading-relaxed text-muted-foreground">
-                  {presentation.secondaryMessage}
+                  {progressSecondaryMessage}
                 </p>
               )}
               {presentation.overallEstimatedReadyAt && (
                 <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1">
                   <Clock className="h-3 w-3 text-[var(--brand-primary,var(--color-primary))]" />
                   <span className="text-xs font-bold text-foreground">
-                    Expected around {formatAbsoluteTime(new Date(presentation.overallEstimatedReadyAt))}
+                    {t("orders.expectedAround", { time: formatTime(new Date(presentation.overallEstimatedReadyAt)) })}
                   </span>
                 </div>
               )}
@@ -443,7 +451,7 @@ export default function TableOrderStatusPage() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-3 py-1"
                     >
                       <Clock className="h-3 w-3 text-[var(--brand-primary,var(--color-primary))]" />
-                      <span className="text-xs font-bold text-foreground">{eta.label}</span>
+                      <span className="text-xs font-bold text-foreground">{t("orders.stationEta", { station: eta.key === "food" ? t("orders.food") : t("orders.drinks"), count: eta.minutes })}</span>
                     </div>
                   ))}
                 </div>
@@ -458,11 +466,11 @@ export default function TableOrderStatusPage() {
               <div className="mb-6 last:mb-0">
                 {hasMixedOrder ? (
                   <p className="text-[10px] font-black text-muted-foreground mb-4 uppercase tracking-widest pl-1">
-                    🍕 Food Items
+                    🍕 {t("common.foodItems")}
                   </p>
                 ) : (
                   <p className="text-[10px] font-black text-muted-foreground mb-4 uppercase tracking-widest pl-1">
-                    Order Items
+                    {t("common.orderItems")}
                   </p>
                 )}
                 <ul className="space-y-3">
@@ -481,7 +489,7 @@ export default function TableOrderStatusPage() {
               <div className={hasMixedOrder ? "mb-6 last:mb-0 bg-blue-50/50 dark:bg-blue-950/20 p-4 rounded-[1.25rem] border border-blue-100 dark:border-blue-900/30" : "mb-6 last:mb-0"}>
                 {hasMixedOrder && (
                   <p className="text-[10px] font-black text-blue-700 dark:text-blue-400 mb-4 uppercase tracking-widest pl-1">
-                    🍺 Drinks
+                    🍺 {t("common.drinks")}
                   </p>
                 )}
                 <ul className="space-y-3">
@@ -513,7 +521,7 @@ export default function TableOrderStatusPage() {
 
           {/* Receipt Section — hidden for cancelled orders */}
           {!isHistoricalView && !isCancelled && <div className="border-b border-border/40 pb-6 mb-6">
-            <p className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-widest pl-1">Receipt</p>
+            <p className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-widest pl-1">{t("common.receipt")}</p>
             {savedEmail ? (
               <div className="bg-secondary/30 p-4 rounded-[1rem] flex items-center justify-between border border-border/40">
                 <div className="flex items-center gap-3">
@@ -521,7 +529,7 @@ export default function TableOrderStatusPage() {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-[11px] text-muted-foreground font-semibold mb-0.5">Sent to</p>
+                    <p className="text-[11px] text-muted-foreground font-semibold mb-0.5">{t("common.sentTo")}</p>
                     <p className="text-sm font-bold text-foreground">{savedEmail}</p>
                   </div>
                 </div>
@@ -529,7 +537,7 @@ export default function TableOrderStatusPage() {
                   onClick={() => setIsReceiptModalOpen(true)}
                   className="px-3 py-1.5 text-xs font-bold text-[var(--brand-primary,var(--color-primary))] bg-[var(--brand-muted,var(--primary))] rounded-lg hover:opacity-80 transition-opacity"
                 >
-                  Change
+                  {t("common.change")}
                 </button>
               </div>
             ) : (
@@ -542,8 +550,8 @@ export default function TableOrderStatusPage() {
                     📧
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-foreground">Need a receipt?</p>
-                    <p className="text-xs text-muted-foreground">Tap here to enter your email</p>
+                    <p className="text-sm font-bold text-foreground">{t("orders.receiptPrompt")}</p>
+                    <p className="text-xs text-muted-foreground">{t("orders.receiptDescription")}</p>
                   </div>
                 </div>
                 <span className="text-[var(--brand-primary,var(--color-primary))] font-black text-lg">→</span>
@@ -553,9 +561,9 @@ export default function TableOrderStatusPage() {
 
           <div className="pt-2 text-center flex flex-col items-center gap-4">
             {!isHistoricalView && <div>
-              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1.5">Assistance</p>
+              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1.5">{t("common.assistance")}</p>
               <p className="text-xs text-muted-foreground font-medium max-w-[250px] mx-auto leading-relaxed">
-                Your order is linked to {displayServicePoint ? `${displayServicePoint}` : `your ${term.lower}`}. Please remain seated.
+                {t("orders.linkedToServicePoint", { servicePoint: displayServicePoint || term.lower })}
               </p>
             </div>}
             
@@ -564,7 +572,7 @@ export default function TableOrderStatusPage() {
                 onClick={() => setIsFeedbackModalOpen(true)}
                 className="mt-4 px-6 py-2 bg-[var(--brand-muted,var(--primary))] text-[var(--brand-primary,var(--color-primary))] font-bold rounded-xl hover:opacity-80 transition-opacity text-sm flex items-center gap-2"
               >
-                <span>⭐</span> Leave Feedback
+                <span>⭐</span> {t("orders.leaveFeedback")}
               </button>
             )}
 

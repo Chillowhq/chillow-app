@@ -24,6 +24,7 @@ import {
   resolveMenuWaitstaffDisplayState,
   type MenuWaitstaffDisplayState,
 } from "@/lib/waitstaff-request-presentation"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 type GuestWaitstaffRequestCardProps = {
   servicePointId: string
@@ -80,22 +81,24 @@ const STATE_STYLES: Record<
 
 const COUNTDOWN_RING_CIRCUMFERENCE = 2 * Math.PI * 17
 
-function formatCountdownForAccessibility(countdown: string) {
+function formatCountdownForAccessibility(countdown: string, t: (key: string, values?: Record<string, string | number>) => string) {
   const [minutesValue, secondsValue] = countdown.split(":").map(Number)
   const minutes = Number.isFinite(minutesValue) ? minutesValue : 0
   const seconds = Number.isFinite(secondsValue) ? secondsValue : 0
   const parts = []
-  if (minutes) parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`)
-  if (seconds) parts.push(`${seconds} second${seconds === 1 ? "" : "s"}`)
-  return `Request again available in ${parts.join(" ")}.`
+  if (minutes) parts.push(t("waitstaff.minutes", { count: minutes }))
+  if (seconds) parts.push(t("waitstaff.seconds", { count: seconds }))
+  return t("waitstaff.requestAgainAvailable", { time: parts.join(" ") })
 }
 
 function RequestCooldownRing({
   countdown,
   progress,
+  t,
 }: {
   countdown: string
   progress: number
+  t: (key: string, values?: Record<string, string | number>) => string
 }) {
   const normalizedProgress = Math.min(1, Math.max(0, progress))
   const dashOffset = COUNTDOWN_RING_CIRCUMFERENCE * (1 - normalizedProgress)
@@ -134,7 +137,7 @@ function RequestCooldownRing({
         {countdown}
       </span>
       <span className="sr-only">
-        {formatCountdownForAccessibility(countdown)}
+        {formatCountdownForAccessibility(countdown, t)}
       </span>
     </span>
   )
@@ -157,6 +160,7 @@ export default function GuestWaitstaffRequestCard({
   servicePointId,
   servicePointLabel,
 }: GuestWaitstaffRequestCardProps) {
+  const { t } = useGuestLanguage()
   const router = useRouter()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedReason, setSelectedReason] =
@@ -201,6 +205,7 @@ export default function GuestWaitstaffRequestCard({
     ),
   })
   const copy = getMenuWaitstaffCopy(
+    t,
     displayState,
     currentRequest?.acknowledgedByName || currentRequest?.claimedByName,
     servicePointLabel,
@@ -243,7 +248,7 @@ export default function GuestWaitstaffRequestCard({
   return (
     <>
       <section
-        aria-label="Waitstaff request"
+        aria-label={t("waitstaff.requestWaitstaff")}
         className="mx-auto max-w-5xl pb-5"
         style={{
           paddingLeft: "max(1rem, env(safe-area-inset-left))",
@@ -280,6 +285,7 @@ export default function GuestWaitstaffRequestCard({
               <RequestCooldownRing
                 countdown={countdown}
                 progress={countdownProgress}
+                t={t}
               />
             )}
             {isActionable && (

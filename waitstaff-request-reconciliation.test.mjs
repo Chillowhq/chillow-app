@@ -245,7 +245,7 @@ test("the shared provider owns reconciliation and the timer never invents reques
   assert.match(provider, /useCustomerNotifications\(\)/)
   assert.match(provider, /refreshGuestVisit/)
   assert.doesNotMatch(page, /acknowledgementTransitionKey|acknowledgedToastKeysRef|sonner/)
-  assert.match(page, /has seen your request\./)
+  assert.match(page, /t\("waitstaff\.acknowledgedBy", \{ name: waiterName \}\)/)
   assert.doesNotMatch(page, /useCustomerNotifications/)
 })
 

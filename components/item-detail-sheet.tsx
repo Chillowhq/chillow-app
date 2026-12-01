@@ -13,8 +13,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { useCartStore } from "@/store/cart-store"
 import type { MenuItem } from "@/app/owner/menu/page"
-import { formatPrice } from "@/lib/localization"
+import { getMenuItemDisplay, toCanonicalGuestCartItem } from "@/lib/guest-i18n/menu-content"
+import MenuTranslationNotice from "@/components/menu-translation-notice"
 import { getMenuImageSrc, setFallbackMenuImage } from "@/lib/menu-image"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
 
@@ -27,22 +29,25 @@ interface ItemDetailSheetProps {
 }
 
 export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD", isBusinessOpen = true }: ItemDetailSheetProps) {
+    const { formatPrice, t, language } = useGuestTranslation()
     const { useBranding, branding } = useCustomerTheme()
     const items = useCartStore((state) => state.items)
     const addItem = useCartStore((state) => state.addItem)
     const setItemQuantity = useCartStore((state) => state.setItemQuantity)
 
     const cartItem = item ? items.find((i) => i.id === item.id) : null
+    const selectedItemId = item?.id
     const [quantity, setQuantity] = useState(1)
 
     // Sync quantity with cart when sheet opens
     useEffect(() => {
-        if (isOpen && item) {
+        if (isOpen && selectedItemId) {
             setQuantity(cartItem?.quantity || 1)
         }
-    }, [isOpen, item, cartItem?.quantity])
+    }, [isOpen, selectedItemId, cartItem?.quantity])
 
     if (!item) return null
+    const display = getMenuItemDisplay(item, language)
 
     const availableQuantity = typeof item.inventory?.availableQuantity === "number"
         ? item.inventory.availableQuantity
@@ -51,8 +56,8 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
             : null
     const lowStockThreshold = item.inventory?.lowStockThreshold ?? item.lowStockThreshold ?? 5
     const unavailableLabel = item.availabilityStatus === "sold_out" || availableQuantity === 0
-        ? "Sold Out"
-        : "Unavailable"
+        ? t("menu.soldOut")
+        : t("menu.unavailable")
     const canOrderItem = item.isAvailable && isBusinessOpen
 
     const handleIncrease = () => {
@@ -66,13 +71,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
         if (cartItem) {
             setItemQuantity(item.id!, quantity)
         } else {
-            addItem({
-                ...item,
-                id: item.id!,
-                image: getMenuImageSrc(item.image),
-                quantity: quantity,
-                orderCategory: (item.type || "food") as "food" | "drinks"
-            } as any)
+            addItem(toCanonicalGuestCartItem(item, quantity))
         }
         onClose()
     }
@@ -92,8 +91,8 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
             >
                 {/* Visually hidden accessibility header */}
                 <SheetHeader className="sr-only">
-                    <SheetTitle>{item.name}</SheetTitle>
-                    <SheetDescription>{item.description}</SheetDescription>
+                    <SheetTitle translate="no">{item.name}</SheetTitle>
+                    <SheetDescription lang={display.descriptionLang}>{display.description}</SheetDescription>
                 </SheetHeader>
 
                 {/* ── Fixed Image Section ── */}
@@ -113,7 +112,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                     {/* Close button — floats over image top-right, always reachable */}
                     <button
                         onClick={onClose}
-                        aria-label={`Close ${item.name} details`}
+                        aria-label={t("menu.closeDetails", { name: item.name })}
                         className="absolute top-4 right-4 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-sm text-white hover:bg-black/55 transition-colors active:scale-95 motion-reduce:transition-none"
                     >
                         <X className="w-4 h-4" />
@@ -124,7 +123,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                 <div className="flex-1 overflow-y-auto overscroll-contain">
                     <div className="p-6 pb-4">
                         <div className="flex items-start justify-between mb-2 gap-3">
-                            <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
+                            <h2 translate="no" className="text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-tight">
                                 {item.name}
                             </h2>
                             <div 
@@ -136,8 +135,8 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                         </div>
 
                         <div className="flex items-center gap-2 mb-6 flex-wrap">
-                            <span className="px-2.5 py-1 bg-secondary text-secondary-foreground rounded-lg text-[10px] font-black uppercase tracking-wider border border-border/50">
-                                {item.category}
+                            <span lang={display.categoryLang} className="px-2.5 py-1 bg-secondary text-secondary-foreground rounded-lg text-[10px] font-black uppercase tracking-wider border border-border/50">
+                                {display.category}
                             </span>
                             {!item.isAvailable && (
                                 <span className="px-2.5 py-1 bg-red-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm">
@@ -146,19 +145,20 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                             )}
                             {item.isAvailable && availableQuantity !== null && availableQuantity > 0 && (item.inventory?.isLowStock === true || availableQuantity <= lowStockThreshold) && (
                                 <span className="px-2.5 py-1 bg-amber-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm">
-                                    Only {availableQuantity} left
+                                    {t("menu.lowStock", { count: availableQuantity })}
                                 </span>
                             )}
                         </div>
 
+                        {display.translated && <MenuTranslationNotice />}
                         {item.description && <div className="space-y-6">
                             <div>
                                 <h3 className="text-xs font-black text-foreground uppercase tracking-widest mb-3 opacity-50 flex items-center gap-2">
                                     <span className="w-4 h-px bg-foreground opacity-20" />
-                                    Description
+                                    {t("menu.description")}
                                 </h3>
-                                <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
-                                    {item.description}
+                                <p lang={display.descriptionLang} className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                                    {display.description}
                                 </p>
                             </div>
                         </div>}
@@ -178,7 +178,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                                 className="w-12 h-12 rounded-xl text-foreground hover:bg-background transition-all active:scale-90 disabled:opacity-50"
                                 onClick={handleDecrease}
                                 disabled={!canOrderItem}
-                                aria-label={`Decrease ${item.name} quantity`}
+                                aria-label={t("menu.decreaseQuantity", { name: item.name })}
                             >
                                 <Minus className="size-5" />
                             </Button>
@@ -189,7 +189,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                                 className="w-12 h-12 rounded-xl text-foreground hover:bg-background transition-all active:scale-90 disabled:opacity-50"
                                 onClick={handleIncrease}
                                 disabled={!canOrderItem}
-                                aria-label={`Increase ${item.name} quantity`}
+                                aria-label={t("menu.increaseQuantity", { name: item.name })}
                             >
                                 <Plus className="size-5" />
                             </Button>
@@ -207,7 +207,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                             onClick={handleAddToCart}
                             disabled={!canOrderItem}
                         >
-                            {!isBusinessOpen ? "Closed" : !item.isAvailable ? unavailableLabel : isInCart ? "Update Order" : "Add to Cart"}
+                            {!isBusinessOpen ? t("common.closed") : !item.isAvailable ? unavailableLabel : isInCart ? t("menu.updateOrder") : t("menu.addToCart")}
                         </Button>
                     </div>
                 </div>

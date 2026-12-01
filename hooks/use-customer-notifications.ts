@@ -22,6 +22,7 @@ import type { IncomingWaiterCall } from "@/lib/waitstaff-request-reconciliation"
 import type {
   CustomerNotificationOrder,
 } from "@/lib/customer-notification-reconciliation"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 export interface CustomerNotification {
   id: string
@@ -51,15 +52,6 @@ const TOAST_ICON: Record<string, string> = {
   "A Waitstaff is on the way": "🛎️",
   "Waiter Update":           "🛎️",
 }
-
-/** Titles that should render as a success (green) toast */
-const SUCCESS_TITLES = new Set([
-  "Order ready!",
-  "Order completed",
-  "Food ready",
-  "Drinks ready",
-  "Payment Confirmed",
-])
 
 let customerNotificationAudio: HTMLAudioElement | null = null
 
@@ -101,6 +93,7 @@ function getNotificationEntityId(data: any): string {
 }
 
 export function useCustomerNotifications() {
+  const { t } = useGuestLanguage()
   const params = useParams()
   const servicePointId = params.servicePointId as string
   const [businessId, setBusinessId] = useState<string>("")
@@ -248,10 +241,14 @@ export function useCustomerNotifications() {
   // Tracks recently-fired toast keys to prevent duplicate toasts for the same event
   const recentToastKeys = useRef<Set<string>>(new Set())
 
+  const translateRef = useRef(t)
+  useLayoutEffect(() => { translateRef.current = t }, [t])
+
   const addNotification = useCallback((
     notif: Omit<CustomerNotification, "id" | "timestamp" | "isRead">,
     options?: { silent?: boolean; timestamp?: number }
   ) => {
+    const t = translateRef.current
     const newNotif: CustomerNotification = {
       ...notif,
       id: crypto.randomUUID(),
@@ -280,16 +277,38 @@ export function useCustomerNotifications() {
       recentToastKeys.current.add(dedupeKey)
       setTimeout(() => recentToastKeys.current.delete(dedupeKey), 8_000)
 
+      const eventType = String(notif.data?.eventType || "")
+      const notificationCopy = eventType === "ORDER_PLACED"
+        ? { title: t("notifications.orderPlacedTitle"), description: t("notifications.orderPlacedMessage") }
+        : eventType === "KITCHEN_STARTED"
+          ? { title: t("notifications.kitchenStartedTitle"), description: t("notifications.kitchenStartedMessage") }
+          : eventType === "BAR_STARTED"
+            ? { title: t("notifications.barStartedTitle"), description: t("notifications.barStartedMessage") }
+            : eventType === "KITCHEN_READY"
+              ? { title: t("notifications.kitchenReadyTitle"), description: t("notifications.kitchenReadyMessage") }
+              : eventType === "BAR_READY"
+                ? { title: t("notifications.barReadyTitle"), description: t("notifications.barReadyMessage") }
+                : eventType === "ORDER_READY"
+                  ? { title: t("notifications.orderReadyTitle"), description: t("notifications.orderReadyMessage") }
+                  : eventType === "PAYMENT_CONFIRMED"
+                    ? { title: t("notifications.paymentConfirmedTitle"), description: t("notifications.paymentConfirmedMessage") }
+                    : eventType === "ORDER_SERVED"
+                      ? { title: t("notifications.orderServedTitle"), description: t("notifications.orderServedMessage") }
+                      : eventType === "ORDER_CANCELLED"
+                        ? { title: t("orders.cancelled"), description: t("orders.cancelledBeforePreparation") }
+                      : eventType === "WAITER_ACKNOWLEDGED"
+                        ? { title: t("notifications.waitstaffOnWayTitle"), description: t("waitstaff.acknowledgedGeneric") }
+                        : { title: t("errors.unknown"), description: t("errors.network") }
       const toastOpts = {
-        description: notif.subtitle,
+        description: notificationCopy.description,
         duration: 5_000,
         icon: TOAST_ICON[notif.title] ?? (notif.type === "WAITER_CALL" ? "🛎️" : "🍽️"),
       }
 
-      if (SUCCESS_TITLES.has(notif.title)) {
-        toast.success(notif.title, toastOpts)
+      if (["KITCHEN_READY", "BAR_READY", "ORDER_READY", "PAYMENT_CONFIRMED", "ORDER_SERVED"].includes(eventType)) {
+        toast.success(notificationCopy.title, toastOpts)
       } else {
-        toast(notif.title, toastOpts)
+        toast(notificationCopy.title, toastOpts)
       }
     }
     // 🍞 End Toast ────────────────────────────────────────────────────
@@ -544,6 +563,10 @@ export function useCustomerNotifications() {
       },
       options,
     ).catch((err) => {
+      if (err?.code === "ERR_NETWORK" || err?.response?.status === 429) {
+        console.warn("[CustomerNotifications] Connection unavailable; recovery will resume on reconnect.")
+        return
+      }
       console.error("[CustomerNotifications] Failed to reconcile current orders", err)
     })
   }, [

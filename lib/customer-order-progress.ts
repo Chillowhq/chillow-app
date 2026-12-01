@@ -102,13 +102,13 @@ export function getStationEtaLabels(progress: CustomerOrderProgress, nowMs = Dat
   if (progress.etaMode !== "station") return []
 
   return ([
-    ["food", "Food", progress.stationContext.food],
-    ["drinks", "Drinks", progress.stationContext.drinks],
-  ] as const).flatMap(([key, label, station]) => {
+    ["food", progress.stationContext.food],
+    ["drinks", progress.stationContext.drinks],
+  ] as const).flatMap(([key, station]) => {
     const readyAtMs = Date.parse(station.estimatedReadyAt || "")
     if (!Number.isFinite(readyAtMs) || readyAtMs <= nowMs) return []
     const minutes = Math.ceil((readyAtMs - nowMs) / 60_000)
-    return [{ key, label: `${label}: about ${minutes} min` }]
+    return [{ key, minutes }]
   })
 }
 

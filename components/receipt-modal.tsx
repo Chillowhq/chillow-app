@@ -14,6 +14,7 @@ import {
     receiptModalSchema,
     type ReceiptModalFormValues,
 } from "./receipt-modal.validation"
+import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
 interface ReceiptModalProps {
     isOpen: boolean
@@ -25,6 +26,7 @@ interface ReceiptModalProps {
 }
 
 export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail = "", businessName }: ReceiptModalProps) {
+    const { t } = useGuestTranslation()
     const [formError, setFormError] = useState<FormApiError | null>(null)
     const submissionInFlight = useRef(false)
     const {
@@ -63,7 +65,7 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
         } catch (error) {
             const fallbackMessage = error instanceof Error && error.message
                 ? error.message
-                : "Failed to send receipt."
+                : t("receipt.changeFailed")
             setFormError(classifyFormApiError(error, fallbackMessage))
         } finally {
             submissionInFlight.current = false
@@ -77,15 +79,16 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                     <button
                         onClick={onDecline}
                         className="absolute top-4 right-4 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg p-1 transition-all"
+                        aria-label={t("common.close")}
                     >
                         <X className="w-5 h-5" />
                     </button>
                     <div className="w-16 h-16 bg-gradient-to-br from-[var(--brand-gradient-from,var(--color-primary))]/20 to-[var(--brand-gradient-to,var(--color-accent))]/10 rounded-full flex items-center justify-center mb-5 mx-auto shadow-lg">
                         <Mail className="w-8 h-8 text-[var(--brand-primary,var(--color-primary))]" />
                     </div>
-                    <h2 className="text-2xl font-black text-center text-foreground mb-2">Where should we send your receipt?</h2>
+                    <h2 className="text-2xl font-black text-center text-foreground mb-2">{t("receipt.title")}</h2>
                     <p className="text-sm text-center text-foreground/70 mb-8 leading-relaxed">
-                        We'll send your receipt and order confirmation to this email.
+                        {t("receipt.description")}
                     </p>
                     <form
                         onSubmit={(event) => void handleSubmit(submitReceipt)(event)}
@@ -95,16 +98,16 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                     >
                         <Field
                             id="receipt-email"
-                            label="Email address"
+                            label={t("receipt.emailLabel")}
                             required
-                            error={errors.email?.message}
+                            error={errors.email ? t("validation.email") : undefined}
                         >
                             {(controlProps) => (
                                 <Input
                                     {...emailRegistration}
                                     {...controlProps}
                                     type="email"
-                                    placeholder="you@example.com"
+                                    placeholder={t("receipt.emailPlaceholder")}
                                     className="w-full px-4 py-3 bg-background border-2 border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary,var(--color-primary))]/50 focus:border-[var(--brand-primary,var(--color-primary))] transition-all text-foreground placeholder-muted-foreground font-medium"
                                     required
                                     autoFocus
@@ -118,7 +121,7 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                         </Field>
                         {formError ? (
                             <FormNotice tone={formError.kind === "rate_limit" ? "warning" : "error"}>
-                                {formError.message}
+                                {t("receipt.changeFailed")}
                             </FormNotice>
                         ) : null}
                         <label className="flex items-start gap-3 mt-4 mb-2 cursor-pointer group">
@@ -134,7 +137,7 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                                 </svg>
                             </div>
                             <span className="text-sm font-medium text-foreground/80 group-hover:text-foreground transition-colors leading-snug">
-                                Send me offers and rewards from {businessName}
+                                {t("receipt.marketingConsent", { business: businessName })}
                             </span>
                         </label>
                         <div className="flex flex-col gap-3 pt-2">
@@ -144,14 +147,14 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                                 className="group relative w-full overflow-hidden bg-gradient-to-r from-[var(--brand-gradient-from,var(--color-primary))] to-[var(--brand-gradient-to,var(--color-accent))] hover:shadow-lg text-white py-3 rounded-xl font-bold transition-all active:scale-95"
                             >
                                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                                <span className="relative">{isSubmitting ? "Sending..." : "I want a receipt"}</span>
+                                <span className="relative">{isSubmitting ? t("receipt.sending") : t("receipt.send")}</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={onDecline}
                                 className="w-full bg-secondary hover:bg-secondary/80 text-foreground py-3 rounded-xl font-bold transition-all border border-border/50"
                             >
-                                I dont want a receipt
+                                {t("receipt.decline")}
                             </button>
                         </div>
                     </form>

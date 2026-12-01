@@ -17,6 +17,7 @@ import {
   isWaitstaffRequestReasonId,
   type WaitstaffRequestReasonId,
 } from "@/lib/waitstaff-request-reasons"
+import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 function normalizeTableNumber(raw: string) {
   const val = (raw || "").trim()
@@ -26,6 +27,7 @@ function normalizeTableNumber(raw: string) {
 }
 
 export default function WaiterRequestPage() {
+  const { t } = useGuestLanguage()
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -69,33 +71,33 @@ export default function WaiterRequestPage() {
 
   const statusTitle =
     displayState === "sending"
-      ? "Sending request..."
+      ? t("waitstaff.sendingRequest")
       : displayState === "pending"
-        ? "Waitstaff requested"
+        ? t("waitstaff.requested")
         : displayState === "acknowledged"
-          ? "Request Acknowledged"
+          ? t("waitstaff.acknowledged")
           : displayState === "resolved"
-            ? "Request Resolved"
+            ? t("waitstaff.completed")
             : displayState === "missed"
-              ? "Request Expired"
+              ? t("waitstaff.expired")
               : displayState === "error"
-                ? "Request not sent"
-                : "Need Assistance?"
+                ? t("waitstaff.notSent")
+                : t("waitstaff.requestTitle")
 
   const statusMessage =
     displayState === "sending"
-      ? "Please wait while we notify the team."
+      ? t("waitstaff.pleaseWait")
       : displayState === "pending"
-        ? "We've notified the team. A waiter will acknowledge your request shortly."
+        ? t("waitstaff.requestedDescription")
         : displayState === "acknowledged"
-          ? `${waiterName || "A team member"} has seen your request.`
+          ? waiterName ? t("waitstaff.acknowledgedBy", { name: waiterName }) : t("waitstaff.acknowledgedGeneric")
           : displayState === "resolved"
-            ? "Your request has been resolved. You can request help again if needed."
+            ? t("waitstaff.completedDescription")
             : displayState === "missed"
-              ? "This request expired before it was acknowledged. You can try again."
+              ? t("waitstaff.requestExpiredDescription")
               : displayState === "error"
-                ? "We could not send the request. Your table session remains open."
-                : "Click the button below to request a waiter. We'll get to you as soon as possible."
+                ? t("waitstaff.notSentDescription")
+                : t("waitstaff.requestGuidance")
 
   return (
     <main className="min-h-screen bg-background">
@@ -104,11 +106,11 @@ export default function WaiterRequestPage() {
           <button
             onClick={() => router.back()}
             className="p-2 rounded-full hover:bg-secondary transition-colors duration-200"
-            aria-label="Go back"
+            aria-label={t("accessibility.goBack")}
           >
             <ArrowLeft className="w-6 h-6 text-foreground" />
           </button>
-          <h1 className="text-2xl font-bold text-foreground">Request Waitstaff</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t("waitstaff.requestWaitstaff")}</h1>
         </div>
       </header>
 
@@ -121,10 +123,9 @@ export default function WaiterRequestPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-bold text-foreground">Session Expired</h2>
+              <h2 className="text-xl font-bold text-foreground">{t("waitstaff.sessionExpired")}</h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                Your table session is no longer active. Please rescan the QR code
-                at your table to request service.
+                {t("errors.sessionExpired")}
               </p>
             </div>
             <button
@@ -133,7 +134,7 @@ export default function WaiterRequestPage() {
             >
               <QrCode className="w-5 h-5 mb-1.5 text-foreground/70" />
               <span className="text-[11px] font-bold text-center leading-tight">
-                Scan<br />QR Code
+                {t("waitstaff.scanQr")}
               </span>
             </button>
           </div>
@@ -180,11 +181,11 @@ export default function WaiterRequestPage() {
                   <div className="flex items-center gap-3">
                     <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
                     <p className="text-sm text-blue-800 dark:text-blue-300 font-medium">
-                      A waitstaff request is active for this service point.
+                      {t("waitstaff.activeRequest")}
                     </p>
                   </div>
                   <p className="text-sm text-blue-800 dark:text-blue-300 ml-8">
-                    It can be requested again after resolution or in:{" "}
+                    {t("waitstaff.requestAgainIn", { countdown })}{" "}
                     <span className="font-mono font-bold text-lg">
                       {countdown}
                     </span>
@@ -196,7 +197,7 @@ export default function WaiterRequestPage() {
                 <div className="flex items-center gap-3 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-left">
                   <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
                   <p className="text-sm text-blue-800 dark:text-blue-300 font-medium">
-                    A member of staff has acknowledged your request.
+                    {t("waitstaff.requestAcknowledged")}
                   </p>
                 </div>
               )}
@@ -205,7 +206,7 @@ export default function WaiterRequestPage() {
                 <div className="flex items-center gap-3 p-4 rounded-xl bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 text-left">
                   <Check className="w-5 h-5 text-green-600 dark:text-green-400 shrink-0" />
                   <p className="text-sm text-green-800 dark:text-green-200 font-medium">
-                    Your request is resolved.
+                    {t("waitstaff.requestResolved")}
                   </p>
                 </div>
               )}
@@ -214,7 +215,7 @@ export default function WaiterRequestPage() {
                 <div className="space-y-6 text-left border-t border-border pt-6 mt-6">
                   <div>
                     <p className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wider">
-                      How can we help?
+                      {t("waitstaff.howCanWeHelp")}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {WAITSTAFF_REQUEST_REASONS.map((reason) => (
@@ -232,7 +233,7 @@ export default function WaiterRequestPage() {
                           {selectedReason === reason.id && (
                             <Check className="w-3 h-3 inline mr-1" />
                           )}
-                          {reason.label}
+                          {reason.id === "Bill request" ? t("waitstaff.requestBill") : reason.id === "Customer neeed Assistance" ? t("waitstaff.generalAssistance") : reason.id === "Emergency" ? t("waitstaff.emergency") : reason.id === "Delayed order" ? t("waitstaff.delayedOrder") : t("waitstaff.otherReasons")}
                         </button>
                       ))}
                     </div>
@@ -244,7 +245,7 @@ export default function WaiterRequestPage() {
                 <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 text-left">
                   <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
                   <p className="text-sm text-red-800 dark:text-red-200">
-                    {error}
+                    {t("waitstaff.notSentDescription")}
                   </p>
                 </div>
               )}
@@ -257,17 +258,17 @@ export default function WaiterRequestPage() {
                 {isLoading ? (
                   <span className="flex items-center justify-center gap-2">
                     <span className="inline-block w-4 h-4 border-2 border-current border-r-transparent rounded-full animate-spin" />
-                    Sending request...
+                    {t("waitstaff.sendingRequest")}
                   </span>
                 ) : !canCallAgain ? (
                   <span className="flex items-center justify-center gap-2">
                     <Bell className="w-5 h-5" />
-                    Request in progress...
+                    {t("waitstaff.requestInProgress")}
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
                     <Bell className="w-5 h-5" />
-                    {error ? "Try Again" : "Request Waiter Now"}
+                    {error ? t("common.retry") : t("waitstaff.requestWaiterNow")}
                   </span>
                 )}
               </button>

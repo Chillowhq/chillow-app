@@ -22,7 +22,8 @@ const [history, status, confirmation, eta, notifications, waiterRequest, waitsta
   ])
 
 test("Order History remains the device-and-business history surface", () => {
-  assert.match(history, /apiClient\.get\("\/orders", \{ params: \{ sessionId, businessId \} \}\)/)
+  assert.match(history, /apiClient\.get<GuestHistoryResponse>\("\/orders\/history"/)
+  assert.match(history, /sessionId: deviceSessionId/)
   assert.match(history, /scope=history/g)
   assert.doesNotMatch(history, /apiClient\.get\("\/orders\/current"/)
 })
