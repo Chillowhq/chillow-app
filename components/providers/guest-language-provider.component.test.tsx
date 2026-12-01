@@ -10,11 +10,12 @@ import {
   DEFAULT_GUEST_LANGUAGE,
   GUEST_LANGUAGE_PREFERENCE_STORAGE_KEY,
   getAvailableGuestLanguages,
-  isGuestLanguageExperimentEnabled,
 } from "@/lib/guest-i18n/config"
 import { getMissingTranslationKeys } from "@/lib/guest-i18n/dictionary"
 import { guestEnglishDictionary } from "@/lib/guest-i18n/dictionaries/en"
 import { guestItalianDictionary } from "@/lib/guest-i18n/dictionaries/it"
+import { guestSpanishDictionary } from "@/lib/guest-i18n/dictionaries/es"
+import { guestFrenchDictionary } from "@/lib/guest-i18n/dictionaries/fr"
 import { getGuestErrorTranslationKey, translateGuest } from "@/lib/guest-i18n/i18n"
 import {
   readGuestLanguagePreference,
@@ -40,7 +41,7 @@ function GuestProbe({ route = "menu" }: { route?: string }) {
 
 function renderGuestExperience(route = "menu") {
   return render(
-    <GuestLanguageProvider includeDevelopmentLanguages>
+    <GuestLanguageProvider>
       <GuestLanguageSelector />
       <GuestProbe route={route} />
     </GuestLanguageProvider>,
@@ -48,7 +49,6 @@ function renderGuestExperience(route = "menu") {
 }
 
 beforeEach(() => {
-  vi.stubEnv("NEXT_PUBLIC_GUEST_I18N_EXPERIMENTAL", "false")
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   HTMLElement.prototype.scrollIntoView = vi.fn()
   HTMLElement.prototype.hasPointerCapture = vi.fn().mockReturnValue(false)
@@ -79,55 +79,73 @@ describe("GuestLanguageProvider", () => {
     })
   })
 
-  it("switches dictionaries without resetting child state and persists across guest-route rerenders", async () => {
+  it("switches Spanish and French dictionaries without resetting child state and persists across guest-route rerenders", async () => {
     const user = userEvent.setup({ delay: null })
     const rendered = renderGuestExperience()
     const selector = screen.getByRole("combobox", { name: "Choose guest experience language" })
 
     await user.click(screen.getByRole("button", { name: "Increase basket state" }))
     await user.click(selector)
-    await user.click(screen.getByRole("option", { name: "Italiano" }))
+    await user.click(screen.getByRole("option", { name: "Español" }))
 
     await waitFor(() => {
-      expect(screen.getByTestId("language").textContent).toBe("it")
-      expect(screen.getByTestId("navigation-label").textContent).toBe("Carrello")
-      expect(screen.getByTestId("plural-label").textContent).toBe("2 articoli")
-      expect(window.localStorage.getItem(GUEST_LANGUAGE_PREFERENCE_STORAGE_KEY)).toBe("it")
+      expect(screen.getByTestId("language").textContent).toBe("es")
+      expect(screen.getByTestId("navigation-label").textContent).toBe("Cesta")
+      expect(screen.getByTestId("plural-label").textContent).toBe("2 artículos")
+      expect(window.localStorage.getItem(GUEST_LANGUAGE_PREFERENCE_STORAGE_KEY)).toBe("es")
+    })
+
+    await user.click(selector)
+    await user.click(screen.getByRole("option", { name: "Français" }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId("language").textContent).toBe("fr")
+      expect(screen.getByTestId("navigation-label").textContent).toBe("Panier")
+      expect(screen.getByTestId("plural-label").textContent).toBe("2 articles")
+      expect(window.localStorage.getItem(GUEST_LANGUAGE_PREFERENCE_STORAGE_KEY)).toBe("fr")
     })
 
     rendered.rerender(
-      <GuestLanguageProvider includeDevelopmentLanguages>
+      <GuestLanguageProvider>
         <GuestLanguageSelector />
         <GuestProbe route="saved" />
       </GuestLanguageProvider>,
     )
     expect(screen.getByTestId("route").textContent).toBe("saved")
-    expect(screen.getByTestId("language").textContent).toBe("it")
-    expect(screen.getByTestId("plural-label").textContent).toBe("2 articoli")
+    expect(screen.getByTestId("language").textContent).toBe("fr")
+    expect(screen.getByTestId("plural-label").textContent).toBe("2 articles")
   })
 
-  it("keeps English and Italian dictionaries complete, with safe unknown-key fallback", () => {
-    const missingItalianKeys = getMissingTranslationKeys(guestEnglishDictionary, guestItalianDictionary)
+  it("keeps every guest dictionary complete, with safe unknown-key fallback", () => {
+    const dictionaries = [
+      ["it", guestItalianDictionary, "Caricamento ordini..."],
+      ["es", guestSpanishDictionary, "Cargando tus pedidos..."],
+      ["fr", guestFrenchDictionary, "Chargement de vos commandes..."],
+    ] as const
     expect(getMissingTranslationKeys(guestEnglishDictionary, guestEnglishDictionary)).toEqual([])
-    expect(missingItalianKeys).toEqual([])
-    expect(translateGuest("it", "orders.loading")).toBe("Caricamento ordini...")
+    for (const [language, dictionary, ordersLoading] of dictionaries) {
+      expect(getMissingTranslationKeys(guestEnglishDictionary, dictionary)).toEqual([])
+      expect(translateGuest(language, "orders.loading")).toBe(ordersLoading)
+    }
     expect(translateGuest("it", "language.selected", { language: "Italiano" })).toBe("Lingua selezionata: Italiano")
+    expect(translateGuest("es", "language.selected", { language: "Español" })).toBe("Idioma seleccionado: Español")
+    expect(translateGuest("fr", "language.selected", { language: "Français" })).toBe("Langue sélectionnée : Français")
     expect(translateGuest("it", "unknown.key")).toBe("Something went wrong. Please try again.")
     expect(getGuestErrorTranslationKey("SESSION_EXPIRED")).toBe("errors.sessionExpired")
     expect(getGuestErrorTranslationKey("UNKNOWN_ERROR")).toBe("errors.unknown")
   })
 
   it("resolves valid stored or browser languages safely and tolerates storage failures", () => {
-    const developmentLanguages = getAvailableGuestLanguages(true)
-    const publicLanguages = getAvailableGuestLanguages(false)
+    const availableLanguages = getAvailableGuestLanguages()
     const brokenStorage = {
       getItem: () => { throw new Error("Storage unavailable") },
       setItem: () => { throw new Error("Storage unavailable") },
     }
 
-    expect(resolveGuestLanguage({ storedLanguage: "it", availableLanguages: developmentLanguages })).toBe("it")
-    expect(resolveGuestLanguage({ storedLanguage: "unknown", browserLanguages: ["it-IT"], availableLanguages: developmentLanguages })).toBe("it")
-    expect(resolveGuestLanguage({ storedLanguage: "it", availableLanguages: publicLanguages })).toBe("en")
+    expect(resolveGuestLanguage({ storedLanguage: "it", availableLanguages })).toBe("it")
+    expect(resolveGuestLanguage({ storedLanguage: "es", availableLanguages })).toBe("es")
+    expect(resolveGuestLanguage({ storedLanguage: "fr", availableLanguages })).toBe("fr")
+    expect(resolveGuestLanguage({ storedLanguage: "unknown", browserLanguages: ["it-IT"], availableLanguages })).toBe("it")
     expect(readGuestLanguagePreference(brokenStorage)).toBeNull()
     expect(writeGuestLanguagePreference(brokenStorage, "it")).toBe(false)
   })
@@ -152,15 +170,16 @@ describe("GuestLanguageProvider", () => {
     })
   })
 
-  it("keeps Italian experimental until browser QA and remains safe during server rendering", () => {
-    expect(getAvailableGuestLanguages(false).map((language) => language.code)).toEqual(["en"])
+  it("exposes all official languages in production and remains safe during server rendering", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    expect(getAvailableGuestLanguages().map((language) => language.code)).toEqual(["en", "it", "es", "fr"])
 
-    const { container } = render(
+    render(
       <GuestLanguageProvider>
         <GuestLanguageSelector />
       </GuestLanguageProvider>,
     )
-    expect(container.querySelector("select")).toBeNull()
+    expect(await screen.findByRole("combobox", { name: "Choose guest experience language" })).toBeTruthy()
 
     expect(renderToString(
       <GuestLanguageProvider>
@@ -169,17 +188,14 @@ describe("GuestLanguageProvider", () => {
     )).toContain("Basket")
   })
 
-  it("allows the experimental flag locally but never enables it for production users", () => {
-    vi.stubEnv("NEXT_PUBLIC_GUEST_I18N_EXPERIMENTAL", "true")
+  it("exposes all official languages without an experimental environment flag", () => {
     vi.stubEnv("NODE_ENV", "development")
-    expect(isGuestLanguageExperimentEnabled()).toBe(true)
-    expect(getAvailableGuestLanguages(isGuestLanguageExperimentEnabled()).map((option) => option.code)).toEqual(["en", "it"])
+    expect(getAvailableGuestLanguages().map((option) => option.code)).toEqual(["en", "it", "es", "fr"])
     vi.stubEnv("NODE_ENV", "production")
-    expect(isGuestLanguageExperimentEnabled()).toBe(false)
-    expect(getAvailableGuestLanguages(isGuestLanguageExperimentEnabled()).map((option) => option.code)).toEqual(["en"])
+    expect(getAvailableGuestLanguages().map((option) => option.code)).toEqual(["en", "it", "es", "fr"])
   })
 
-  it("preserves interpolation variables in every Italian message", () => {
+  it("preserves interpolation variables in every non-English message", () => {
     function checkMessages(english: Record<string, unknown>, italian: Record<string, unknown>) {
       for (const [key, value] of Object.entries(english)) {
         if (typeof value === "string") {
@@ -192,7 +208,9 @@ describe("GuestLanguageProvider", () => {
         }
       }
     }
-    checkMessages(guestEnglishDictionary, guestItalianDictionary)
+    for (const dictionary of [guestItalianDictionary, guestSpanishDictionary, guestFrenchDictionary]) {
+      checkMessages(guestEnglishDictionary, dictionary)
+    }
   })
 
   it("adds opt-in locale presentation without changing money or timezone inputs", () => {

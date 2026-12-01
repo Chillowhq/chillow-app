@@ -24,7 +24,7 @@ function Switcher() {
   return <><button onClick={() => setLanguage("it")}>Italiano</button><button onClick={() => setLanguage("en")}>English</button></>
 }
 function renderMenu(view: "menu" | "saved" = "menu") {
-  return render(<GuestPublicConfigProvider businessId="business-a"><GuestLanguageProvider includeDevelopmentLanguages><Switcher /><TableMenuView businessId="business-a" servicePointId="sp-a" view={view} /></GuestLanguageProvider></GuestPublicConfigProvider>)
+  return render(<GuestPublicConfigProvider businessId="business-a"><GuestLanguageProvider><Switcher /><TableMenuView businessId="business-a" servicePointId="sp-a" view={view} /></GuestLanguageProvider></GuestPublicConfigProvider>)
 }
 beforeEach(() => {
   window.localStorage.clear()

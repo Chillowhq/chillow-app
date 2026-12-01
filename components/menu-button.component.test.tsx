@@ -65,9 +65,9 @@ afterEach(() => {
 })
 
 describe("guest quick-access language option", () => {
-  it("shows Language after Recent Notifications with only the currently enabled languages", async () => {
+  it("shows Language after Recent Notifications with all official languages", async () => {
     const user = userEvent.setup()
-    render(<GuestLanguageProvider includeDevelopmentLanguages={false}><MenuButton /></GuestLanguageProvider>)
+    render(<GuestLanguageProvider><MenuButton /></GuestLanguageProvider>)
     await user.click(screen.getByRole("button", { name: /Menu and notifications/ }))
 
     const row = screen.getByTestId("guest-utility-language")
@@ -76,7 +76,7 @@ describe("guest quick-access language option", () => {
     expect(screen.getByTestId("guest-utility-notifications").compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByRole("combobox")).toHaveLength(1)
     await user.click(row)
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["English"])
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["English", "Italiano", "Español", "Français"])
     expect(screen.getByRole("option", { name: "English" }).getAttribute("aria-selected")).toBe("true")
     await user.keyboard("{Escape}")
     expect(screen.getByRole("link", { name: /Request waitstaff/ }).getAttribute("href")).toBe("/s/sp-a/waitstaff-request")
@@ -88,12 +88,12 @@ describe("guest quick-access language option", () => {
     expect(mocks.markAllAsRead).toHaveBeenCalledOnce()
   })
 
-  it("uses enabled experimental languages and switches immediately without resetting guest state", async () => {
+  it("switches official languages immediately without resetting guest state", async () => {
     const user = userEvent.setup()
     window.sessionStorage.setItem("qs_gs_sp-a", "existing-session")
     window.localStorage.setItem("quickserve-cart", "existing-basket")
     render(
-      <GuestLanguageProvider includeDevelopmentLanguages>
+      <GuestLanguageProvider>
         <GuestStateProbe />
         <MenuButton />
       </GuestLanguageProvider>,
@@ -104,7 +104,7 @@ describe("guest quick-access language option", () => {
     const list = screen.getByRole("listbox")
     expect(screen.getByTestId("guest-utility-language").contains(list)).toBe(false)
     expect(screen.getByTestId("guest-utility-notifications").closest('[data-slot="popover-content"]')?.contains(list)).toBe(false)
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["English", "Italiano"])
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["English", "Italiano", "Español", "Français"])
     await user.click(screen.getByRole("option", { name: "Italiano" }))
 
     expect(screen.getByRole("button", { name: "Carrello: 2" })).toBeTruthy()

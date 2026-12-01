@@ -28,7 +28,7 @@ function Probe({ id = "a" }) {
   </section>
 }
 function Tree({ businessId = "business-a", duplicate = false }) {
-  return <StrictMode><GuestPublicConfigProvider businessId={businessId}><GuestLanguageProvider includeDevelopmentLanguages><GuestMenuProvider><Probe />{duplicate && <Probe id="b" />}</GuestMenuProvider></GuestLanguageProvider></GuestPublicConfigProvider></StrictMode>
+  return <StrictMode><GuestPublicConfigProvider businessId={businessId}><GuestLanguageProvider><GuestMenuProvider><Probe />{duplicate && <Probe id="b" />}</GuestMenuProvider></GuestLanguageProvider></GuestPublicConfigProvider></StrictMode>
 }
 const calls = (part: string) => mocks.get.mock.calls.filter(([url]) => String(url).includes(part))
 beforeEach(() => {

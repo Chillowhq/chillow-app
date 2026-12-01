@@ -2,6 +2,8 @@ import i18next from "i18next"
 import { DEFAULT_GUEST_LANGUAGE, type GuestLanguageCode } from "./config"
 import { guestEnglishDictionary } from "./dictionaries/en"
 import { guestItalianDictionary } from "./dictionaries/it"
+import { guestSpanishDictionary } from "./dictionaries/es"
+import { guestFrenchDictionary } from "./dictionaries/fr"
 
 export const guestI18n = i18next.createInstance()
 
@@ -13,10 +15,12 @@ void guestI18n.init({
   resources: {
     en: { translation: guestEnglishDictionary },
     it: { translation: guestItalianDictionary },
+    es: { translation: guestSpanishDictionary },
+    fr: { translation: guestFrenchDictionary },
   },
   lng: DEFAULT_GUEST_LANGUAGE,
   fallbackLng: DEFAULT_GUEST_LANGUAGE,
-  supportedLngs: ["en", "it"],
+  supportedLngs: ["en", "it", "es", "fr"],
   interpolation: { escapeValue: false },
   returnNull: false,
   initImmediate: false,

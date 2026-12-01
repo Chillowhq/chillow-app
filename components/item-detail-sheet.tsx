@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button"
 import { useCartStore } from "@/store/cart-store"
 import type { MenuItem } from "@/app/owner/menu/page"
 import { getMenuItemDisplay, toCanonicalGuestCartItem } from "@/lib/guest-i18n/menu-content"
-import MenuTranslationNotice from "@/components/menu-translation-notice"
 import { getMenuImageSrc, setFallbackMenuImage } from "@/lib/menu-image"
 import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 
@@ -150,7 +149,6 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                             )}
                         </div>
 
-                        {display.translated && <MenuTranslationNotice />}
                         {item.description && <div className="space-y-6">
                             <div>
                                 <h3 className="text-xs font-black text-foreground uppercase tracking-widest mb-3 opacity-50 flex items-center gap-2">

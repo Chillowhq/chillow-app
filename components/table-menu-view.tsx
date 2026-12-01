@@ -29,7 +29,6 @@ import { useCartStore } from "@/store/cart-store"
 import { useSavedMenuItems } from "@/hooks/use-saved-menu-items"
 import { useGuestTranslation } from "@/components/providers/guest-language-provider"
 import { getMenuItemDisplay, menuItemMatchesSearch } from "@/lib/guest-i18n/menu-content"
-import MenuTranslationNotice from "@/components/menu-translation-notice"
 
 interface TableMenuViewProps {
   businessId: string
@@ -265,10 +264,6 @@ function TableMenuContent({
             displayServicePoint={displayServicePoint}
             isOpen={isOpen}
           />
-          {menuItems.some(item => getMenuItemDisplay(item, language).translated) && (
-            <div className="mx-auto max-w-5xl px-4 sm:px-6"><MenuTranslationNotice /></div>
-          )}
-
           {!isSavedView && !isWaiterMode && callWaiterEnabled && isOpen && (
             <GuestWaitstaffRequestCard
               servicePointId={servicePointId}

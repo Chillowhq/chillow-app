@@ -7,7 +7,6 @@ import {
   GUEST_LANGUAGE_PREFERENCE_STORAGE_KEY,
   getAvailableGuestLanguages,
   getGuestLanguageDefinition,
-  isGuestLanguageExperimentEnabled,
   type GuestLanguageCode,
   type GuestLanguageDefinition,
 } from "@/lib/guest-i18n/config"
@@ -46,14 +45,12 @@ function browserStorage() {
 
 export function GuestLanguageProvider({
   children,
-  includeDevelopmentLanguages = isGuestLanguageExperimentEnabled(),
 }: {
   children: ReactNode
-  includeDevelopmentLanguages?: boolean
 }) {
   const availableLanguages = useMemo(
-    () => getAvailableGuestLanguages(includeDevelopmentLanguages),
-    [includeDevelopmentLanguages],
+    () => getAvailableGuestLanguages(),
+    [],
   )
   const [language, setCurrentLanguage] = useState<GuestLanguageCode>(DEFAULT_GUEST_LANGUAGE)
 

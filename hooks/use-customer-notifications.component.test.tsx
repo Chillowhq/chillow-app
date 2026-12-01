@@ -20,7 +20,7 @@ it("keeps language changes independent of snapshots while preserving connection 
   ensureSessionId()
   saveTableToken("sp-a", "test-token", new Date(Date.now() + 60000).toISOString())
   mocks.get.mockResolvedValue({ data: [] })
-  render(<GuestLanguageProvider includeDevelopmentLanguages><Probe /></GuestLanguageProvider>)
+  render(<GuestLanguageProvider><Probe /></GuestLanguageProvider>)
   await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(1))
   await act(async () => { mocks.options.onOpen?.() })
   expect(mocks.get).toHaveBeenCalledTimes(2)

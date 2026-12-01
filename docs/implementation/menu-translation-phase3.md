@@ -406,7 +406,6 @@ BULLMQ_ENABLED=true
 # REDIS_URL and existing Cloudflare account/token: configured, not displayed.
 # Frontend .env.local:
 NEXT_PUBLIC_API_BASE_URL=http://localhost:5000
-NEXT_PUBLIC_GUEST_I18N_EXPERIMENTAL=true
 ```
 
 The latest brief reports a successful provider connectivity test. This task made
