@@ -13,13 +13,16 @@ test("recipe builder adds ingredient tracking without Simple Stock replacement s
   assert.doesNotMatch(source, /replaceSimpleStock:/)
 })
 
-test("coexistence recipe can be removed independently while explaining stock preservation", async () => {
+test("existing recipes can be removed through the shared confirmation without changing Simple Stock", async () => {
   const source = await read("./components/owner/inventory/RecipeBuilderDialog.tsx")
   assert.match(source, /apiClient\.delete/)
   assert.match(source, /\/owner\/inventory\/recipes\//)
   assert.match(source, /<AlertDialog/)
-  assert.match(source, /<AlertDialogTitle>Remove ingredient tracking\?<\/AlertDialogTitle>/)
+  assert.match(source, /components\.length === 0 && !recipe/)
+  assert.match(source, /Remove ingredient recipe\?/)
+  assert.match(source, /Removing all ingredients will disconnect this menu item from ingredient tracking/)
   assert.match(source, /Simple Stock and the current portion balance will remain unchanged/)
+  assert.match(source, /Remove Recipe/)
   assert.match(source, /Remove tracking/)
   assert.match(source, /event\.preventDefault\(\)/)
   assert.match(source, /disabled=\{removing\}/)

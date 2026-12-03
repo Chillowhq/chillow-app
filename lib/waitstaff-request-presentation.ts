@@ -82,9 +82,9 @@ export function getMenuWaitstaffCopy(
       }
     case "expired":
       return {
-        title: t("waitstaff.sessionExpired"),
-        message: t("waitstaff.sessionExpiredDescription"),
-        action: t("waitstaff.scanQr"),
+        title: t("waitstaff.requestWaitstaff"),
+        message: t("errors.sessionExpired"),
+        action: null,
       }
     default:
       return {

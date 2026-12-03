@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import apiClient from "@/lib/axios-config"
 import {
+  clearTableToken,
   ensureSessionId,
   getTableToken,
   isTableSessionValid,
@@ -32,6 +33,11 @@ type UseWaitstaffRequestOptions = {
 type WaitstaffCallsResponse = {
   calls: ServiceRequest[]
   currentVisitCalls: ServiceRequest[]
+}
+
+function isSessionAuthorizationError(error: unknown) {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status
+  return status === 401 || status === 403
 }
 
 export function useWaitstaffRequest({
@@ -175,8 +181,14 @@ export function useWaitstaffRequest({
       applyIncomingRequest(response.calls)
       reportCurrentVisitCalls(response.currentVisitCalls, "recovery")
       setRecoveryError(false)
-    } catch {
+    } catch (error) {
       if (!mountedRef.current || generation !== refreshGenerationRef.current) return
+      if (isSessionAuthorizationError(error)) {
+        clearTableToken(servicePointId)
+        setExpiredSession(true)
+        setRecoveryError(false)
+        return
+      }
       console.error("[waitstaff-request] active request refresh failed")
       if (!currentRequestRef.current) setRecoveryError(true)
     } finally {
@@ -338,7 +350,15 @@ export function useWaitstaffRequest({
         applyIncomingRequest(call)
         if (mountedRef.current) setError(null)
         return call
-      } catch {
+      } catch (error) {
+        if (isSessionAuthorizationError(error)) {
+          clearTableToken(servicePointId)
+          if (mountedRef.current) {
+            setExpiredSession(true)
+            setError(null)
+          }
+          return null
+        }
         const activeRequest = currentRequestRef.current
         const hasConfirmedActiveRequest =
           activeRequest &&

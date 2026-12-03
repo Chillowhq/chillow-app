@@ -115,6 +115,7 @@ export function RecipeBuilderDialog({
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
+  const [removalFromEmptyIngredients, setRemovalFromEmptyIngredients] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -125,6 +126,7 @@ export function RecipeBuilderDialog({
       setLoading(true)
       setError(null)
       setReplaceConfirmed(false)
+      setRemovalFromEmptyIngredients(false)
       setIngredientSearch("")
       try {
         const [menuResponse, itemResults, recipeResponse] = await Promise.all([
@@ -276,8 +278,13 @@ export function RecipeBuilderDialog({
       setError("Choose a menu item")
       return
     }
-    if (components.length === 0) {
+    if (components.length === 0 && !recipe) {
       setError("Add at least one ingredient")
+      return
+    }
+    if (components.length === 0) {
+      setRemovalFromEmptyIngredients(true)
+      setRemoveConfirmOpen(true)
       return
     }
     if (costProjection.hasErrors) {
@@ -321,16 +328,19 @@ export function RecipeBuilderDialog({
   }
 
   const removeIngredientTracking = async () => {
-    if (!recipe?.simpleStock) return
+    if (!recipe) return
     setRemoving(true)
     setError(null)
     try {
-      await apiClient.delete(
+      const response = await apiClient.delete<{ simpleStockPreserved?: boolean }>(
         `/owner/inventory/recipes/${encodeURIComponent(recipe.menuItemId)}`,
       )
-      toast.success("Ingredient Tracking removed. Simple Stock remains active.")
+      toast.success(response.data.simpleStockPreserved
+        ? "Ingredient tracking removed. Simple Stock remains active."
+        : "Ingredient recipe removed")
       onRemoved(recipe.menuItemId)
       setRemoveConfirmOpen(false)
+      setRemovalFromEmptyIngredients(false)
       onOpenChange(false)
     } catch (requestError) {
       setError(getInventoryApiError(requestError, "Ingredient Tracking could not be removed"))
@@ -627,6 +637,7 @@ export function RecipeBuilderDialog({
                 variant="destructive"
                 onClick={() => {
                   setError(null)
+                  setRemovalFromEmptyIngredients(false)
                   setRemoveConfirmOpen(true)
                 }}
                 disabled={saving || removing}
@@ -643,7 +654,7 @@ export function RecipeBuilderDialog({
             </DialogClose>
             <Button
               type="submit"
-              disabled={loading || saving || removing || !selectedMenuItemId || components.length === 0 || costProjection.hasErrors}
+              disabled={loading || saving || removing || !selectedMenuItemId || (!recipe && components.length === 0) || costProjection.hasErrors}
             >
               {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
               {recipe ? "Save recipe" : isAddingToSimpleStock ? "Add Ingredient Tracking" : "Create recipe"}
@@ -656,14 +667,19 @@ export function RecipeBuilderDialog({
           onOpenChange={(nextOpen) => {
             if (removing) return
             setRemoveConfirmOpen(nextOpen)
-            if (!nextOpen) setError(null)
+            if (!nextOpen) {
+              setError(null)
+              setRemovalFromEmptyIngredients(false)
+            }
           }}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Remove ingredient tracking?</AlertDialogTitle>
+              <AlertDialogTitle>{removalFromEmptyIngredients ? "Remove ingredient recipe?" : "Remove ingredient tracking?"}</AlertDialogTitle>
               <AlertDialogDescription>
-                Ingredient tracking will be removed from this menu item. Simple Stock and the current portion balance will remain unchanged.
+                {removalFromEmptyIngredients
+                  ? "Removing all ingredients will disconnect this menu item from ingredient tracking. The menu item will remain available, and existing inventory quantities will not be changed."
+                  : "Ingredient tracking will be removed from this menu item. Simple Stock and the current portion balance will remain unchanged."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             {error ? (
@@ -680,7 +696,7 @@ export function RecipeBuilderDialog({
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 {removing ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                {removing ? "Removing…" : "Remove tracking"}
+                {removing ? "Removing…" : removalFromEmptyIngredients ? "Remove Recipe" : "Remove tracking"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -32,6 +32,7 @@ type AddressSuggestion = {
 type GoogleAddressSelectorProps = {
   address: string
   countryCode: string
+  idPrefix?: string
   disabled?: boolean
   onSelect: (selection: GoogleAddressSelection) => void
   onClearSelection: () => void
@@ -40,6 +41,7 @@ type GoogleAddressSelectorProps = {
 export function GoogleAddressSelector({
   address,
   countryCode,
+  idPrefix = "property",
   disabled = false,
   onSelect,
   onClearSelection,
@@ -130,9 +132,9 @@ export function GoogleAddressSelector({
     <div className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="property-country" className="mb-2 block text-sm font-bold text-foreground">Country</label>
+          <label htmlFor={`${idPrefix}-country`} className="mb-2 block text-sm font-bold text-foreground">Country</label>
           <Select value={selectedCountryCode || undefined} onValueChange={handleCountryChange} disabled={disabled}>
-            <SelectTrigger id="property-country" className="h-11 rounded-xl bg-background"><SelectValue placeholder="Choose country" /></SelectTrigger>
+            <SelectTrigger id={`${idPrefix}-country`} className="h-11 rounded-xl bg-background"><SelectValue placeholder="Choose country" /></SelectTrigger>
             <SelectContent className="max-h-72 overflow-y-auto">
               {countries.map((country) => <SelectItem key={country.countryCode} value={country.countryCode}>{country.country}</SelectItem>)}
             </SelectContent>
@@ -141,10 +143,10 @@ export function GoogleAddressSelector({
       </div>
 
       <div className="relative">
-        <label htmlFor="property-address-search" className="mb-2 block text-sm font-bold text-foreground">Business address</label>
+        <label htmlFor={`${idPrefix}-address-search`} className="mb-2 block text-sm font-bold text-foreground">Business address</label>
         <div className="relative">
           <Input
-            id="property-address-search"
+            id={`${idPrefix}-address-search`}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
@@ -159,7 +161,7 @@ export function GoogleAddressSelector({
             disabled={disabled}
             aria-autocomplete="list"
             aria-expanded={showSuggestions && !disabled}
-            aria-controls="property-address-suggestions"
+            aria-controls={`${idPrefix}-address-suggestions`}
             className="h-11 rounded-xl border-border bg-background px-3 pr-10 font-medium"
           />
           <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
@@ -169,7 +171,7 @@ export function GoogleAddressSelector({
         {providerError ? <p role="alert" className="mt-2 text-sm font-medium text-destructive">{providerError}</p> : null}
 
         {showSuggestions && !disabled && query.trim().length >= 3 ? (
-          <div id="property-address-suggestions" role="listbox" className="absolute z-30 mt-1 w-full overflow-hidden rounded-2xl border border-border bg-popover p-1.5 shadow-xl">
+          <div id={`${idPrefix}-address-suggestions`} role="listbox" className="absolute z-30 mt-1 w-full overflow-hidden rounded-2xl border border-border bg-popover p-1.5 shadow-xl">
             <div className="max-h-56 overflow-y-auto">
               {isSearching ? <p className="px-3 py-3 text-sm text-muted-foreground">Searching addresses...</p> : null}
               {!isSearching && suggestions.length ? suggestions.map((suggestion) => (

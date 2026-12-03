@@ -44,16 +44,21 @@ export default function WaiterRequestPage() {
         ? requestedReason
         : DEFAULT_WAITSTAFF_REQUEST_REASON
     })
+  const { waitstaff, notifications } = useCustomerGuestRealtime()
   const {
     currentRequest: activeCall,
     isSubmitting: isLoading,
     error,
     countdown,
-    expiredSession: isSessionExpired,
+    expiredSession,
     submitRequest,
-  } = useCustomerGuestRealtime().waitstaff
+  } = waitstaff
+  const isSessionExpired =
+    notifications.sessionValidity === "expired" || expiredSession
+  const isSessionChecking = notifications.sessionValidity === "checking"
 
   const handleRequestWaiter = () => {
+    if (isSessionExpired || isSessionChecking) return
     void submitRequest(selectedReason, servicePointLabel)
   }
 
@@ -67,7 +72,7 @@ export default function WaiterRequestPage() {
       : status || "idle"
   const canCallAgain =
     !activeCall || status === "resolved" || status === "missed"
-  const buttonDisabled = isLoading || !canCallAgain
+  const buttonDisabled = isLoading || !canCallAgain || isSessionChecking
 
   const statusTitle =
     displayState === "sending"
@@ -123,7 +128,7 @@ export default function WaiterRequestPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-bold text-foreground">{t("waitstaff.sessionExpired")}</h2>
+              <h2 className="text-xl font-bold text-foreground">{t("waitstaff.requestWaitstaff")}</h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 {t("errors.sessionExpired")}
               </p>

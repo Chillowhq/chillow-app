@@ -143,7 +143,7 @@ export default function InventoryWorkspaceLayout({ children }: { children: React
             </div>
           ) : null}
 
-          <nav className="mt-5 flex gap-1 overflow-x-auto border-b" aria-label={`${activeContext === "hotelOperations" ? "Hotel Operations" : "Food Service"} inventory workspace`}>
+          <nav className="mt-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden" aria-label={`${activeContext === "hotelOperations" ? "Hotel Operations" : "Food Service"} inventory workspace`}>
             {inventoryNavigation.map((item) => {
               const isActive = item.exact
                 ? pathname === item.href

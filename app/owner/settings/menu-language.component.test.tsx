@@ -19,7 +19,18 @@ const codes = ["en", "it", "fr", "de", "es", "pt", "nl", "el", "ar", "ja", "zh",
 let saved: Record<string, unknown>
 beforeEach(() => {
   mocks.user = { role: "owner", businessId: "business-a" }
-  saved = { businessId: "business-a", name: "Restaurant", businessType: "restaurant", language: "de", menuSourceLanguage: null, menuSourceLanguages: codes }
+  saved = {
+    businessId: "business-a",
+    name: "Restaurant",
+    businessType: "restaurant",
+    address: "1 Marina Road, Valletta, Malta",
+    countryCode: "mt",
+    currency: "EUR",
+    timezone: "Europe/Malta",
+    language: "de",
+    menuSourceLanguage: null,
+    menuSourceLanguages: codes,
+  }
   mocks.get.mockImplementation(async () => ({ data: { ...saved } }))
   mocks.patch.mockImplementation(async (url: string, body: Record<string, unknown>) => {
     if (url === "/business/settings" && Object.hasOwn(body, "menuSourceLanguage")) saved.menuSourceLanguage = body.menuSourceLanguage
@@ -41,6 +52,79 @@ async function openSettings() {
 }
 
 describe("business menu source language", () => {
+  it("uses the verified address editor and never includes address in the generic settings save", async () => {
+    const user = userEvent.setup({ delay: null })
+    mocks.get.mockImplementation(async (url: string) => {
+      if (url === "/business/property-profile/address-suggestions") {
+        return {
+          data: {
+            suggestions: [{
+              placeId: "place_canonical_123",
+              text: "41 Triq il-Borg, Birgu, Malta",
+              mainText: "41 Triq il-Borg",
+              secondaryText: "Birgu, Malta",
+            }],
+          },
+        }
+      }
+      return { data: { ...saved } }
+    })
+    mocks.patch.mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === "/business/property-profile/location") {
+        expect(body).toEqual({
+          addressPlaceId: "place_canonical_123",
+          addressSessionToken: expect.any(String),
+          countryCode: "mt",
+        })
+        saved = {
+          ...saved,
+          address: "41 Triq il-Borg, Birgu, Malta",
+          countryCode: "mt",
+        }
+        return { data: { location: { address: saved.address, countryCode: saved.countryCode } } }
+      }
+      return { data: { ...saved } }
+    })
+
+    render(<SettingsPage />)
+    const readOnlyAddress = await screen.findByRole("textbox", { name: "Business address" })
+    expect(readOnlyAddress.hasAttribute("readonly")).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Change address" }))
+    const addressSearch = screen.getByRole("textbox", { name: "Business address" })
+    await user.clear(addressSearch)
+    await user.type(addressSearch, "41 Triq")
+    await user.click(await screen.findByRole("option", { name: /41 Triq il-Borg/i }))
+    expect(screen.getByText("Ready to save the selected Google address")).toBeTruthy()
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect((screen.getByRole("textbox", { name: "Business address" }) as HTMLInputElement).value).toBe("1 Marina Road, Valletta, Malta")
+    expect(mocks.patch).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Change address" }))
+    const secondAddressSearch = screen.getByRole("textbox", { name: "Business address" })
+    await user.clear(secondAddressSearch)
+    await user.type(secondAddressSearch, "41 Triq")
+    await user.click(await screen.findByRole("option", { name: /41 Triq il-Borg/i }))
+
+    await user.click(screen.getByRole("button", { name: "Save address" }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Business address updated"))
+    expect((screen.getByRole("textbox", { name: "Business address" }) as HTMLInputElement).value).toBe(saved.address)
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Settings saved successfully!"))
+    const settingsCall = mocks.patch.mock.calls.find(([url]) => url === "/business/settings")
+    expect(settingsCall?.[1]).not.toHaveProperty("address")
+  }, 15_000)
+
+  it("does not expose the verified address action to operational managers", async () => {
+    mocks.user.role = "manager"
+    render(<SettingsPage />)
+
+    await screen.findByRole("tab", { name: "Operations" })
+    expect(screen.queryByRole("button", { name: "Change address" })).toBeNull()
+  })
+
   it("shows the null placeholder and only API-provided options without saving an English default", async () => {
     const { user } = await openSettings()
     const select = screen.getByRole("combobox", { name: "Original menu language" })

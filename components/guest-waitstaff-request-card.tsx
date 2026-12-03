@@ -167,6 +167,7 @@ export default function GuestWaitstaffRequestCard({
     useState<WaitstaffRequestReasonId>(DEFAULT_WAITSTAFF_REQUEST_REASON)
   const [completedResolutionKey, setCompletedResolutionKey] = useState("")
 
+  const { waitstaff, notifications } = useCustomerGuestRealtime()
   const {
     currentRequest,
     status,
@@ -179,7 +180,9 @@ export default function GuestWaitstaffRequestCard({
     expiredSession,
     submitRequest,
     refresh,
-  } = useCustomerGuestRealtime().waitstaff
+  } = waitstaff
+  const sessionExpired = notifications.sessionValidity === "expired" || expiredSession
+  const sessionChecking = notifications.sessionValidity === "checking"
 
   const resolutionKey = useMemo(() => {
     if (status !== "resolved" || !currentRequest) return ""
@@ -197,9 +200,9 @@ export default function GuestWaitstaffRequestCard({
 
   const displayState = resolveMenuWaitstaffDisplayState({
     status,
-    isRecovering,
+    isRecovering: isRecovering || sessionChecking,
     hasError: Boolean(error || recoveryError),
-    expiredSession,
+    expiredSession: sessionExpired,
     resolvedPresentationComplete: Boolean(
       resolutionKey && completedResolutionKey === resolutionKey,
     ),
@@ -220,10 +223,7 @@ export default function GuestWaitstaffRequestCard({
     countdownProgress !== null
 
   const handleCardAction = () => {
-    if (displayState === "expired") {
-      router.push("/scan")
-      return
-    }
+    if (sessionExpired) return
     if (canRefresh) {
       void refresh()
       return
@@ -235,6 +235,10 @@ export default function GuestWaitstaffRequestCard({
   }
 
   const handleSubmit = async () => {
+    if (sessionExpired) {
+      setSheetOpen(false)
+      return
+    }
     const request = await submitRequest(selectedReason, servicePointLabel)
     if (request) setSheetOpen(false)
   }
@@ -242,8 +246,11 @@ export default function GuestWaitstaffRequestCard({
   const isActionable =
     canOpenRequestSheet ||
     canOpenRequestDetail ||
-    displayState === "expired" ||
     canRefresh
+
+  useEffect(() => {
+    if (sessionExpired) setSheetOpen(false)
+  }, [sessionExpired])
 
   return (
     <>
@@ -261,7 +268,7 @@ export default function GuestWaitstaffRequestCard({
           data-state={displayState}
           onClick={handleCardAction}
           disabled={!isActionable || isSubmitting}
-          className={`group flex min-h-16 w-full items-center gap-2.5 rounded-2xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 disabled:cursor-default sm:mx-auto sm:max-w-4xl sm:gap-3 sm:px-5 motion-reduce:transform-none motion-reduce:transition-none ${styles.card} ${
+          className={`group flex min-h-16 w-full items-center gap-2.5 rounded-2xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-65 sm:mx-auto sm:max-w-4xl sm:gap-3 sm:px-5 motion-reduce:transform-none motion-reduce:transition-none ${styles.card} ${
             isActionable
               ? "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
               : ""

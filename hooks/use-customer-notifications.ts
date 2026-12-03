@@ -35,6 +35,8 @@ export interface CustomerNotification {
   actionUrl?: string
 }
 
+export type GuestSessionValidity = "checking" | "valid" | "expired"
+
 const MAX_NOTIFICATIONS = 15
 
 /** Emoji icons keyed by notification title */
@@ -102,7 +104,9 @@ export function useCustomerNotifications() {
   const [isLoaded, setIsLoaded] = useState(false)
   const [feedbackOrder, setFeedbackOrder] = useState<any>(null)
   // Session validity – checked client-side only (sessionStorage is not SSR-safe)
-  const [isSessionValid, setIsSessionValid] = useState(false)
+  const [sessionValidity, setSessionValidity] =
+    useState<GuestSessionValidity>("checking")
+  const isSessionValid = sessionValidity === "valid"
   const processedCustomerEventIds = useRef<Set<string>>(new Set())
   const recoveryCoordinator = useRef<ReturnType<
     typeof createCustomerNotificationRecoveryCoordinator
@@ -121,13 +125,32 @@ export function useCustomerNotifications() {
   // periodically (every 30 s) so that natural session expiry is detected
   // without requiring a servicePointId change.
   useEffect(() => {
-    if (!servicePointId) return
+    if (!servicePointId) {
+      setSessionValidity("checking")
+      return
+    }
 
-    const check = () => setIsSessionValid(isTableSessionValid(servicePointId))
+    const check = () => {
+      setSessionValidity(
+        isTableSessionValid(servicePointId) ? "valid" : "expired",
+      )
+    }
+    const checkWhenVisible = () => {
+      if (document.visibilityState === "visible") check()
+    }
+
     check()
 
     const interval = setInterval(check, 30_000)
-    return () => clearInterval(interval)
+    window.addEventListener("qs:guest-visit-changed", check)
+    window.addEventListener("storage", check)
+    document.addEventListener("visibilitychange", checkWhenVisible)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener("qs:guest-visit-changed", check)
+      window.removeEventListener("storage", check)
+      document.removeEventListener("visibilitychange", checkWhenVisible)
+    }
   }, [servicePointId])
 
   // ── Session-scoped storage key ──────────────────────────────────────────
@@ -628,6 +651,7 @@ export function useCustomerNotifications() {
     unreadCount,
     hasNewPulse,
     isSessionValid,
+    sessionValidity,
     markAsRead,
     markAllAsRead,
     clearAll,

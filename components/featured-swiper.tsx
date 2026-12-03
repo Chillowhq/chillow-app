@@ -16,6 +16,62 @@ interface FeaturedSwiperProps {
 
 const FEATURED_AUTOPLAY_INTERVAL_MS = 3_600
 const FEATURED_AUTOPLAY_RESUME_DELAY_MS = 6_000
+const MAX_FEATURED_ITEMS = 5
+
+export function selectFeaturedItems(items: MenuItem[]) {
+  const groups: MenuItem[][] = []
+  const groupIndexes = new Map<string, number>()
+
+  items.forEach((item, index) => {
+    if (!item.image?.trim()) return
+
+    // `category` is the canonical menu field. Localized labels must not affect
+    // the stable, category-balanced selection order.
+    const category = item.category.trim()
+    // Uncategorized items remain independent so unrelated dishes are not
+    // incorrectly treated as one category.
+    const groupKey = category
+      ? `category:${category}`
+      : `uncategorized:${item.id || item._id || index}`
+    let groupIndex = groupIndexes.get(groupKey)
+
+    if (groupIndex === undefined) {
+      groupIndex = groups.length
+      groupIndexes.set(groupKey, groupIndex)
+      groups.push([])
+    }
+
+    groups[groupIndex].push(item)
+  })
+
+  const selected: MenuItem[] = []
+  const nextIndexes = groups.map(() => 0)
+
+  // Give each represented category a slide before selecting a second item
+  // from any category. Group and item order both follow the existing menu order.
+  for (let groupIndex = 0; groupIndex < groups.length && selected.length < MAX_FEATURED_ITEMS; groupIndex++) {
+    selected.push(groups[groupIndex][nextIndexes[groupIndex]++])
+  }
+
+  // When there are fewer categories than slides, rotate through the same
+  // ordered groups until there are no eligible items left.
+  while (selected.length < MAX_FEATURED_ITEMS) {
+    let selectedInRound = false
+
+    for (let groupIndex = 0; groupIndex < groups.length && selected.length < MAX_FEATURED_ITEMS; groupIndex++) {
+      const item = groups[groupIndex][nextIndexes[groupIndex]]
+      if (!item) continue
+
+      selected.push(item)
+      nextIndexes[groupIndex]++
+      selectedInRound = true
+    }
+
+    if (!selectedInRound) break
+  }
+
+  return selected
+}
 
 function getAvailableQuantity(item: MenuItem) {
   if (typeof item.inventory?.availableQuantity === "number") return item.inventory.availableQuantity
@@ -39,15 +95,7 @@ export default function FeaturedSwiper({
   const pointerStart = useRef<{ x: number; y: number } | null>(null)
   const didSwipe = useRef(false)
 
-  const featuredItems = useMemo(
-    () =>
-      items
-        .map((item, index) => ({ item, index }))
-        .sort((a, b) => Number(Boolean(b.item.image)) - Number(Boolean(a.item.image)) || a.index - b.index)
-        .slice(0, 5)
-        .map(({ item }) => item),
-    [items],
-  )
+  const featuredItems = useMemo(() => selectFeaturedItems(items), [items])
 
   useEffect(() => {
     if (currentSlide >= featuredItems.length) setCurrentSlide(0)

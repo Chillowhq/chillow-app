@@ -124,6 +124,16 @@ export function CustomerGuestRealtimeProvider({ children }: { children: ReactNod
     refreshGuestVisit()
   }, [refreshGuestVisit])
 
+  useEffect(() => {
+    const syncGuestVisit = () => refreshGuestVisit()
+    window.addEventListener("qs:guest-visit-changed", syncGuestVisit)
+    window.addEventListener("storage", syncGuestVisit)
+    return () => {
+      window.removeEventListener("qs:guest-visit-changed", syncGuestVisit)
+      window.removeEventListener("storage", syncGuestVisit)
+    }
+  }, [refreshGuestVisit])
+
   return (
     <GuestEventSourceProvider servicePointId={servicePointId}>
       <CustomerGuestRealtimeRuntime

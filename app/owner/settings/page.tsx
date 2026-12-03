@@ -41,6 +41,7 @@ import { PASSWORD_POLICY_MESSAGE, validateNewPassword } from "@/lib/password-pol
 import { QrCodeModal } from "@/components/owner/QrCodeModal"
 import { toast } from "sonner"
 import { PropertyProfileSettings } from "@/components/property-profile/PropertyProfileSettings"
+import { GoogleAddressSelector, type GoogleAddressSelection } from "@/components/property-profile/GoogleAddressSelector"
 
 type SettingsTab = "business" | "property-profile" | "operations" | "preferences" | "team" | "security"
 
@@ -241,6 +242,9 @@ export default function SettingsPage() {
     taxRate: 0,
     countryCode: ""
   })
+  const [isAddressEditorOpen, setIsAddressEditorOpen] = useState(false)
+  const [pendingAddressSelection, setPendingAddressSelection] = useState<GoogleAddressSelection | null>(null)
+  const [isSavingAddress, setIsSavingAddress] = useState(false)
 
   // State for Section B: Operating Hours
   // The backend uses an object with keys (Monday, Tuesday, etc.)
@@ -467,9 +471,12 @@ export default function SettingsPage() {
       setIsSaving(true)
       // 1. Save owner-only identity/profile fields.
       if (!isManager) {
+        const settingsProfile = Object.fromEntries(
+          Object.entries(profile).filter(([field]) => field !== "address"),
+        )
         const response = await apiClient.patch("/business/settings", {
           businessId,
-          ...profile,
+          ...settingsProfile,
           ...(menuLanguage.options.length > 0 ? { menuSourceLanguage: menuLanguage.value } : {}),
           hotelSettings
         })
@@ -574,6 +581,43 @@ export default function SettingsPage() {
       toast.error(msg)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const cancelAddressEdit = () => {
+    setPendingAddressSelection(null)
+    setIsAddressEditorOpen(false)
+  }
+
+  const saveVerifiedAddress = async () => {
+    if (!pendingAddressSelection || isSavingAddress) return
+
+    try {
+      setIsSavingAddress(true)
+      const response = await apiClient.patch("/business/property-profile/location", {
+        addressPlaceId: pendingAddressSelection.placeId,
+        addressSessionToken: pendingAddressSelection.sessionToken,
+        countryCode: pendingAddressSelection.countryCode,
+      })
+      const location = response.data?.location
+
+      // A verified location can update country-derived defaults on the server.
+      // Refresh only those fields so unrelated Business Info edits remain intact.
+      const settingsResponse = await apiClient.get(`/business/settings?businessId=${businessId}`)
+      const savedSettings = settingsResponse.data
+      setProfile(current => ({
+        ...current,
+        address: savedSettings.address || location?.address || pendingAddressSelection.address,
+        countryCode: savedSettings.countryCode || location?.countryCode || pendingAddressSelection.countryCode,
+        currency: savedSettings.currency || current.currency,
+        timezone: savedSettings.timezone || current.timezone,
+      }))
+      cancelAddressEdit()
+      toast.success("Business address updated")
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Unable to update business address")
+    } finally {
+      setIsSavingAddress(false)
     }
   }
 
@@ -953,8 +997,53 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Address</label>
-                        <input type="text" value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} className="w-full p-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 font-medium" />
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide">Address</label>
+                          {!isManager && hasBusinessProfile && !isAddressEditorOpen ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setIsAddressEditorOpen(true)}
+                            >
+                              Change address
+                            </Button>
+                          ) : null}
+                        </div>
+                        {!isAddressEditorOpen ? (
+                          <Input
+                            value={profile.address}
+                            readOnly
+                            aria-label="Business address"
+                            className="h-11 rounded-xl bg-muted/40 font-medium"
+                          />
+                        ) : (
+                          <div className="rounded-2xl border border-border bg-secondary/15 p-4">
+                            <GoogleAddressSelector
+                              idPrefix="settings"
+                              address={pendingAddressSelection?.address ?? profile.address}
+                              countryCode={pendingAddressSelection?.countryCode ?? profile.countryCode}
+                              disabled={isSavingAddress}
+                              onSelect={setPendingAddressSelection}
+                              onClearSelection={() => setPendingAddressSelection(null)}
+                            />
+                            {pendingAddressSelection ? (
+                              <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+                                <p className="font-bold text-foreground">Ready to save the selected Google address</p>
+                                <p className="mt-1 text-muted-foreground">{pendingAddressSelection.address}</p>
+                              </div>
+                            ) : null}
+                            <div className="mt-5 flex flex-wrap justify-end gap-3">
+                              <Button type="button" variant="outline" onClick={cancelAddressEdit} disabled={isSavingAddress}>
+                                Cancel
+                              </Button>
+                              <Button type="button" onClick={saveVerifiedAddress} disabled={!pendingAddressSelection || isSavingAddress}>
+                                {isSavingAddress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                Save address
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Phone Number</label>

@@ -79,6 +79,7 @@ export default function MenuButton() {
     notifications,
     unreadCount,
     isSessionValid,
+    sessionValidity,
     markAsRead,
     markAllAsRead,
     feedbackOrder,
@@ -377,7 +378,9 @@ export default function MenuButton() {
                         {t("waitstaff.requestWaitstaff")}
                       </span>
                       <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
-                        {t("errors.sessionExpired")}
+                        {sessionValidity === "checking"
+                          ? t("waitstaff.pleaseWait")
+                          : t("errors.sessionExpired")}
                       </span>
                     </span>
                   </button>

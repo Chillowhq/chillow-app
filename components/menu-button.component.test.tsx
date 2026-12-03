@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   markAsRead: vi.fn(),
   markAllAsRead: vi.fn(),
+  isSessionValid: true,
+  sessionValidity: "valid" as "checking" | "valid" | "expired",
 }))
 
 vi.mock("next/navigation", () => ({
@@ -29,7 +31,8 @@ vi.mock("@/components/providers/customer-guest-realtime-provider", () => ({
     notifications: {
       notifications: [{ id: "notification-a", isRead: false, timestamp: Date.now(), data: { eventType: "ORDER_PLACED" } }],
       unreadCount: 1,
-      isSessionValid: true,
+      isSessionValid: mocks.isSessionValid,
+      sessionValidity: mocks.sessionValidity,
       markAsRead: mocks.markAsRead,
       markAllAsRead: mocks.markAllAsRead,
       feedbackOrder: null,
@@ -56,6 +59,8 @@ beforeEach(() => {
   HTMLElement.prototype.releasePointerCapture = vi.fn()
   window.localStorage.clear()
   window.sessionStorage.clear()
+  mocks.isSessionValid = true
+  mocks.sessionValidity = "valid"
 })
 
 afterEach(() => {
@@ -65,6 +70,19 @@ afterEach(() => {
 })
 
 describe("guest quick-access language option", () => {
+  it("shows the same disabled expiry state as the main waitstaff card", async () => {
+    mocks.isSessionValid = false
+    mocks.sessionValidity = "expired"
+    const user = userEvent.setup()
+    render(<GuestLanguageProvider><MenuButton /></GuestLanguageProvider>)
+    await user.click(screen.getByRole("button", { name: /Menu and notifications/ }))
+
+    const waitstaff = screen.getByTestId("guest-utility-waitstaff")
+    expect((within(waitstaff).getByRole("button") as HTMLButtonElement).disabled).toBe(true)
+    expect(within(waitstaff).getByText("Your table session has expired. Please rescan the QR code.")).toBeTruthy()
+    expect(within(waitstaff).queryByRole("link")).toBeNull()
+  })
+
   it("shows Language after Recent Notifications with all official languages", async () => {
     const user = userEvent.setup()
     render(<GuestLanguageProvider><MenuButton /></GuestLanguageProvider>)
