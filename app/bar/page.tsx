@@ -34,20 +34,48 @@ function BarPageInner() {
   }, [audioEnabled])
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const ordersRevisionRef = useRef(0)
+  const ordersFetchInFlightRef = useRef<Promise<void> | null>(null)
+  const ordersFetchPendingRef = useRef(false)
 
   const fetchOrders = async () => {
-    setLoading(true)
-    try {
-      const res = await apiClient.get("/bar/orders", { params: { businessId: user?.businessId } })
-      setOrders(res.data.orders)
-      setError(null)
-    } catch (err) {
-      console.error("[Failed to fetch bar orders]", err)
-      setError("Failed to fetch drinks")
-    } finally {
-      setLoading(false)
-      setLastUpdated(new Date())
+    if (ordersFetchInFlightRef.current) {
+      ordersFetchPendingRef.current = true
+      await ordersFetchInFlightRef.current
+      return
     }
+
+    const revisionAtStart = ordersRevisionRef.current
+    setLoading(true)
+    const request = (async () => {
+      try {
+        const res = await apiClient.get("/bar/orders", { params: { businessId: user?.businessId } })
+
+        if (ordersRevisionRef.current !== revisionAtStart) {
+          ordersFetchPendingRef.current = true
+          return
+        }
+
+        setOrders(res.data.orders)
+        setError(null)
+      } catch (err) {
+        console.error("[Failed to fetch bar orders]", err)
+        setError("Failed to fetch drinks")
+      } finally {
+        setLoading(false)
+        setLastUpdated(new Date())
+      }
+    })().finally(() => {
+      if (ordersFetchInFlightRef.current === request) {
+        ordersFetchInFlightRef.current = null
+      }
+      if (ordersFetchPendingRef.current) {
+        ordersFetchPendingRef.current = false
+        void fetchOrders()
+      }
+    })
+    ordersFetchInFlightRef.current = request
+    await request
   }
 
   // SSE Handlers
@@ -56,6 +84,7 @@ function BarPageInner() {
     : ""
   useEventSource(sseUrl, {
     order_created: (data: { order: BarOrder }) => {
+      ordersRevisionRef.current += 1
       setOrders((prev) => {
         if (prev.some(o => o.orderId === data.order.orderId)) return prev
 
@@ -68,6 +97,7 @@ function BarPageInner() {
       setLastUpdated(new Date())
     },
     order_updated: (data: { order: BarOrder }) => {
+      ordersRevisionRef.current += 1
       setOrders((prev) => {
         const index = prev.findIndex(o => o.orderId === data.order.orderId)
         const ACTIVE_STATUSES = ["placed", "in_progress", "ready"]
@@ -81,7 +111,7 @@ function BarPageInner() {
       })
       setLastUpdated(new Date())
     }
-  })
+  }, { onReconnect: fetchOrders })
 
   useEffect(() => {
     if (user) fetchOrders()
@@ -115,6 +145,7 @@ function BarPageInner() {
         action,
         ...(orderLineIds.length > 0 ? { orderLineIds } : {}),
       })
+      ordersRevisionRef.current += 1
       setOrders((prev) => prev.map((order) => order.orderId === orderId
         ? response.data.order || {
             ...order,

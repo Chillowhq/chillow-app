@@ -112,18 +112,27 @@ export default function WaiterPage() {
   const callsRevisionRef = useRef(0)
   const callsReconciliationInFlightRef = useRef<Promise<void> | null>(null)
   const callsScopeRef = useRef("")
+  const ordersRevisionRef = useRef(0)
+  const ordersReconciliationInFlightRef = useRef<Promise<void> | null>(null)
+  const ordersReconciliationPendingRef = useRef(false)
+  const ordersScopeRef = useRef("")
+  const ordersFetchSequenceRef = useRef(0)
+  const [servicePointMap, setServicePointMap] = useState<Map<string, string>>(new Map())
 
   useEffect(() => {
     callsScopeRef.current = [user?.businessId || "", staffId].join(":")
     callsRevisionRef.current += 1
     callsReconciliationInFlightRef.current = null
+    ordersScopeRef.current = [user?.businessId || "", staffId].join(":")
+    ordersRevisionRef.current += 1
   }, [staffId, user?.businessId])
   useEffect(() => {
     audioRef.current = new Audio("/sounds/bell-sound-1.mp3")
   }, [])
 
   // ✅ CHANGED: ALWAYS fetch status=all so counts are correct no matter which tab you're on
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
+    const requestId = ++ordersFetchSequenceRef.current
     const res = await apiClient.get("/waitstaff", {
       params: { status: "all", businessId: user?.businessId },
       headers: { "X-STAFF-ID": staffId },
@@ -131,8 +140,9 @@ export default function WaiterPage() {
 
     return {
       orders: (res.data.orders || []) as KitchenOrder[],
+      requestId,
     }
-  }
+  }, [staffId, user?.businessId])
 
   const fetchCalls = useCallback(async () => {
     const res = await apiClient.get("/waitstaff/calls", {
@@ -165,15 +175,77 @@ export default function WaiterPage() {
     return request
   }, [staffId])
 
+  const reconcileOrders = useCallback(() => {
+    if (!user?.businessId || !staffId) return Promise.resolve()
+
+    const scopeAtStart = [user.businessId, staffId].join(":")
+    if (ordersScopeRef.current !== scopeAtStart) return Promise.resolve()
+
+    const inFlight = ordersReconciliationInFlightRef.current
+    if (inFlight) {
+      ordersReconciliationPendingRef.current = true
+      return inFlight
+    }
+
+    const revisionAtStart = ordersRevisionRef.current
+    const reconciliation = fetchOrders()
+      .then(({ orders: freshOrders, requestId }) => {
+        if (
+          ordersScopeRef.current !== scopeAtStart ||
+          ordersRevisionRef.current !== revisionAtStart
+        ) {
+          ordersReconciliationPendingRef.current = true
+          return
+        }
+        if (requestId !== ordersFetchSequenceRef.current) return
+
+        const reconciledOrders = freshOrders.map((order) => {
+          if (order.displayLabel) return order
+          const servicePointId = order.servicePointLabel?.startsWith("sp_")
+            ? order.servicePointLabel
+            : ""
+          if (!servicePointId) return order
+          return {
+            ...order,
+            displayLabel:
+              servicePointMap.get(servicePointId) ||
+              order.servicePointLabel ||
+              servicePointId,
+          }
+        })
+
+        prevReadyIds.current = new Set(reconciledOrders.filter((order) => order.status === "ready").map((order) => order.orderId))
+        setOrders(reconciledOrders)
+        setLastUpdated(new Date())
+      })
+      .catch((err) => {
+        console.error("[waitstaff reconcileOrders]", err)
+      })
+      .finally(() => {
+        if (ordersReconciliationInFlightRef.current === reconciliation) {
+          ordersReconciliationInFlightRef.current = null
+        }
+        if (ordersReconciliationPendingRef.current) {
+          ordersReconciliationPendingRef.current = false
+          void reconcileOrders()
+        }
+      })
+
+    ordersReconciliationInFlightRef.current = reconciliation
+    return reconciliation
+  }, [fetchOrders, servicePointMap, staffId, user?.businessId])
+
   const fetchInitialData = async () => {
     const callsScopeAtStart = callsScopeRef.current
     const callsRevisionAtStart = callsRevisionRef.current
+    const ordersScopeAtStart = ordersScopeRef.current
+    const ordersRevisionAtStart = ordersRevisionRef.current
     try {
       setLoading(true)
       setError(null)
 
       const rid = user?.businessId || ""
-      const [{ orders: newOrders }, newCalls, settingsRes, servicePoints] = await Promise.all([
+      const [{ orders: newOrders, requestId: ordersRequestId }, newCalls, settingsRes, servicePoints] = await Promise.all([
         fetchOrders(),
         fetchCalls(),
         apiClient.get(`/public/business-config?businessId=${rid}`),
@@ -203,8 +275,19 @@ export default function WaiterPage() {
       newOrders.forEach(applyDisplayLabel)
       newCalls.forEach(applyDisplayLabel)
 
-      prevReadyIds.current = new Set(newOrders.filter((o) => o.status === "ready").map((o) => o.orderId))
-      setOrders(newOrders)
+      if (
+        ordersRevisionRef.current === ordersRevisionAtStart &&
+        ordersScopeRef.current === ordersScopeAtStart &&
+        ordersRequestId === ordersFetchSequenceRef.current
+      ) {
+        prevReadyIds.current = new Set(newOrders.filter((o) => o.status === "ready").map((o) => o.orderId))
+        setOrders(newOrders)
+      } else if (
+        ordersScopeRef.current === ordersScopeAtStart &&
+        ordersRevisionRef.current !== ordersRevisionAtStart
+      ) {
+        void reconcileOrders()
+      }
       if (
         callsScopeAtStart === callsScopeRef.current &&
         callsRevisionRef.current === callsRevisionAtStart
@@ -224,7 +307,6 @@ export default function WaiterPage() {
   }
 
   // Effect to fetch service points so SSE events can also be mapped
-  const [servicePointMap, setServicePointMap] = useState<Map<string, string>>(new Map())
   useEffect(() => {
     if (!staffId) return
     let isCurrent = true
@@ -289,6 +371,7 @@ export default function WaiterPage() {
   const sseUrl = user ? `/events?role=waiter&businessId=${user.businessId}` : ""
   useEventSource(sseUrl, {
     order_created: (data: { order: KitchenOrder }) => {
+      ordersRevisionRef.current += 1
       if (data.order.servicePointLabel?.startsWith("sp_")) {
          data.order.displayLabel = servicePointMap.get(data.order.servicePointLabel) || data.order.servicePointLabel
       }
@@ -309,6 +392,7 @@ export default function WaiterPage() {
       }
     },
     order_updated: (data: { order: KitchenOrder }) => {
+      ordersRevisionRef.current += 1
       if (data.order.servicePointLabel?.startsWith("sp_")) {
          data.order.displayLabel = servicePointMap.get(data.order.servicePointLabel) || data.order.servicePointLabel
       }
@@ -360,7 +444,7 @@ export default function WaiterPage() {
         return next
       })
     }
-  }, { onReconnect: reconcileCalls })
+  }, { onReconnect: () => Promise.all([reconcileCalls(), reconcileOrders()]).then(() => {}) })
 
   // Load data once the authenticated user is available from the session
   useEffect(() => {

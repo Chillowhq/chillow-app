@@ -585,8 +585,8 @@ export function FoodServiceAnalytics({
         </SectionCard>
 
         <SectionCard
-          title="Hourly Orders"
-          subtitle="Orders placed by local business hour"
+          title="Peak Hours"
+          subtitle="Discover your busiest hours based on order volume."
           icon={<Clock3 className="h-4 w-4" />}
           className="xl:col-span-2"
         >

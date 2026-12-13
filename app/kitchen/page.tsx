@@ -34,6 +34,9 @@ export default function KitchenPage() {
 
   // ✅ Track previous IDs to detect NEW placed orders
   const prevOrderIds = useRef<Set<string>>(new Set())
+  const ordersRevisionRef = useRef(0)
+  const ordersFetchInFlightRef = useRef<Promise<void> | null>(null)
+  const ordersFetchPendingRef = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
@@ -47,28 +50,52 @@ export default function KitchenPage() {
   }, [audioEnabled])
 
   const fetchOrders = async () => {
-    setLoading(true)
-    try {
-      const res = await apiClient.get("/kitchen", { params: { businessId: user?.businessId } })
-      const newOrders: KitchenOrder[] = res.data.orders
-
-      prevOrderIds.current = new Set(newOrders.map((o) => o.orderId))
-
-      setOrders(newOrders)
-      setError(null)
-    } catch (err) {
-      console.error("[Failed to fetch kitchen orders]", err)
-      setError("Failed to fetch orders")
-    } finally {
-      setLoading(false)
-      setLastUpdated(new Date())
+    if (ordersFetchInFlightRef.current) {
+      ordersFetchPendingRef.current = true
+      await ordersFetchInFlightRef.current
+      return
     }
+
+    const revisionAtStart = ordersRevisionRef.current
+    setLoading(true)
+    const request = (async () => {
+      try {
+        const res = await apiClient.get("/kitchen", { params: { businessId: user?.businessId } })
+        const newOrders: KitchenOrder[] = res.data.orders
+
+        if (ordersRevisionRef.current !== revisionAtStart) {
+          ordersFetchPendingRef.current = true
+          return
+        }
+
+        prevOrderIds.current = new Set(newOrders.map((o) => o.orderId))
+        setOrders(newOrders)
+        setError(null)
+      } catch (err) {
+        console.error("[Failed to fetch kitchen orders]", err)
+        setError("Failed to fetch orders")
+      } finally {
+        setLoading(false)
+        setLastUpdated(new Date())
+      }
+    })().finally(() => {
+      if (ordersFetchInFlightRef.current === request) {
+        ordersFetchInFlightRef.current = null
+      }
+      if (ordersFetchPendingRef.current) {
+        ordersFetchPendingRef.current = false
+        void fetchOrders()
+      }
+    })
+    ordersFetchInFlightRef.current = request
+    await request
   }
 
   // SSE Handlers
   const sseUrl = user ? `/events?role=kitchen&businessId=${user.businessId}` : ""
   useEventSource(sseUrl, {
     order_created: (data: { order: KitchenOrder }) => {
+      ordersRevisionRef.current += 1
       setOrders((prev) => {
         // Prevent duplicates
         if (prev.some(o => o.orderId === data.order.orderId)) return prev
@@ -87,6 +114,7 @@ export default function KitchenPage() {
       setLastUpdated(new Date())
     },
     order_updated: (data: { order: KitchenOrder }) => {
+      ordersRevisionRef.current += 1
       setOrders((prev) => {
         const index = prev.findIndex(o => o.orderId === data.order.orderId)
 
@@ -106,7 +134,7 @@ export default function KitchenPage() {
       })
       setLastUpdated(new Date())
     }
-  })
+  }, { onReconnect: fetchOrders })
 
   // Load orders once the authenticated user is available
   useEffect(() => {
@@ -144,6 +172,7 @@ export default function KitchenPage() {
 
     try {
       const response = await apiClient.patch(`/kitchen/orders/${orderId}/fulfillment`, { action })
+      ordersRevisionRef.current += 1
       setOrders((prev) => prev.map((order) => order.orderId === orderId
         ? response.data.order || {
             ...order,

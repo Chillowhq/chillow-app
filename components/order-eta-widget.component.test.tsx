@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import OrderEtaWidget from "./order-eta-widget"
 import { ensureSessionId, saveTableToken } from "@/lib/guest-session"
@@ -98,4 +98,50 @@ it("rejects snapshots for another tenant or service point even on the same devic
   render(<OrderEtaWidget />)
   await waitFor(() => expect(mocks.get).toHaveBeenCalled())
   expect(widget()).toBeNull()
+})
+
+it("renders the expanded countdown ring without duplicate order status labels", async () => {
+  const readyAt = new Date(Date.now() + 73_000).toISOString()
+  mocks.get.mockResolvedValue({
+    data: [
+      {
+        ...order(),
+        status: "in_progress",
+        customerProgress: {
+          globalStatus: "in_progress",
+          headline: "Your order is being prepared.",
+          secondaryMessage: null,
+          etaMode: "overall",
+          estimatedReadyAt: readyAt,
+          estimateStartedAt: new Date(Date.now() - 10_000).toISOString(),
+          etaState: "active",
+          stationContext: {
+            food: {
+              required: true,
+              state: "preparing",
+              estimatedReadyAt: readyAt,
+              estimateStartedAt: new Date(Date.now() - 10_000).toISOString(),
+              etaState: "active",
+            },
+            drinks: {
+              required: false,
+              state: "not_required",
+              estimatedReadyAt: null,
+              estimateStartedAt: null,
+              etaState: "none",
+            },
+          },
+        },
+      },
+    ],
+  })
+
+  render(<OrderEtaWidget />)
+  const toggleButton = await screen.findByRole("button", { name: "orders.status" })
+  fireEvent.click(toggleButton)
+
+  await screen.findByRole("button", { name: "Minimize widget" })
+  expect(screen.getAllByText("orders.status")).toHaveLength(1)
+  expect(screen.queryByText("orders.progress")).toBeNull()
+  expect(screen.getAllByText(/^\d{2}:\d{2}$/).length).toBeGreaterThanOrEqual(1)
 })

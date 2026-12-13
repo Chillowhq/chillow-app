@@ -775,17 +775,6 @@ function CurrentVisitOrderEtaWidget() {
                     <ShoppingBag className="absolute bottom-6 right-3 h-10 w-10 rotate-[-8deg]" />
                   </div>
 
-                  {/* ETA is labelled as whole-order only when every unfinished
-                      station has an authoritative completion estimate. */}
-                  {!copy.isReady && (
-                    <div className="relative z-10 mb-3 flex items-center justify-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-[var(--brand-primary,var(--color-primary))]" />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                        {hasOverallEta ? t("orders.status") : t("orders.progress")}
-                      </span>
-                    </div>
-                  )}
-
                   {/* Placed is a complete received marker; later states keep the existing progress math. */}
                   <div className="relative z-10 mx-auto mb-5 h-44 w-44 animate-in fade-in duration-500">
                     {order.status === "placed" && (
@@ -826,12 +815,9 @@ function CurrentVisitOrderEtaWidget() {
                           <span className="mt-2 text-sm font-bold text-green-600 uppercase tracking-widest">{t("orders.ready")}</span>
                         </>
                       ) : countdown && order.status !== "placed" ? (
-                        <>
-                          <span className="text-[2.4rem] font-black text-foreground tabular-nums tracking-tighter leading-none">
-                            {countdown}
-                          </span>
-                          <span className="mt-1 text-[10px] font-bold uppercase text-muted-foreground tracking-widest">{t("orders.status")}</span>
-                        </>
+                        <span className="text-[2.4rem] font-black text-foreground tabular-nums tracking-tighter leading-none">
+                          {countdown}
+                        </span>
                       ) : (
                         <>
                           <UtensilsCrossed className="h-10 w-10 text-[var(--brand-primary,var(--color-primary))]" />
