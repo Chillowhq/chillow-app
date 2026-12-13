@@ -17,7 +17,8 @@ import type { InventoryOperationalContext } from "@/types/business-capabilities"
 
 const sharedNavigation = [
   { href: "/owner/inventory", label: "Overview", exact: true },
-  { href: "/owner/inventory/items", label: "Items" },
+  { href: "/owner/inventory/menu-items", label: "Menu items" },
+  { href: "/owner/inventory/items", label: "Stock items" },
   { href: "/owner/inventory/activity", label: "Stock activity" },
 ]
 

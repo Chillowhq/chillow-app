@@ -104,10 +104,10 @@ const RANGE_OPTIONS: Array<{ value: TimeRange; label: string }> = [
 ]
 const STATUS_OPTIONS: Array<{ value: OwnerOrderStatus | "all"; label: string }> = [
   { value: "all", label: "All" },
-  { value: "placed", label: "Placed" },
-  { value: "in_progress", label: "In Progress" },
+  { value: "placed", label: "Received" },
+  { value: "in_progress", label: "Preparing" },
   { value: "ready", label: "Ready" },
-  { value: "completed", label: "Completed" },
+  { value: "completed", label: "Served" },
 ]
 
 function getItemCount(order: OwnerOrder): number {
@@ -386,7 +386,7 @@ export default function OrdersPage() {
     if (result === "success") {
       setCurrentPageNumber((page) => direction === "next" ? page + 1 : Math.max(1, page - 1))
     } else if (result === "invalid-cursor") {
-      toast.error("This orders page expired. Returning to the latest orders.")
+      toast.error("This page of orders has expired. Returning to the latest orders.")
       await fetchOrders(FIRST_PAGE_REQUEST, { preserveRows: true })
     }
   }
@@ -394,7 +394,7 @@ export default function OrdersPage() {
   const handleRefresh = async () => {
     const result = await fetchOrders(currentPageRequest, { preserveRows: true })
     if (result === "invalid-cursor") {
-      toast.error("This orders page expired. Returning to the latest orders.")
+      toast.error("This page of orders has expired. Returning to the latest orders.")
       await fetchOrders(FIRST_PAGE_REQUEST, { preserveRows: true })
     }
   }
@@ -433,7 +433,7 @@ export default function OrdersPage() {
               ) : null}
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Track and review orders across your business.
+              See what needs attention, follow each order, and review completed sales.
             </p>
           </div>
 
@@ -561,10 +561,10 @@ export default function OrdersPage() {
           <>
             <section aria-label="Order summary" className={cn("grid grid-cols-2 gap-3", totalOrderValue !== null ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
               <MetricCard icon={ListOrdered} iconClassName="bg-blue-50 text-blue-600" value={String(totalOrders)} label="Total Orders" detail="All orders in this period" />
-              <MetricCard icon={Clock3} iconClassName="bg-amber-50 text-amber-600" value={String(activeOrders)} label="Active Orders" detail="Placed, In Progress, Ready" />
-              <MetricCard icon={CheckCircle2} iconClassName="bg-emerald-50 text-emerald-600" value={String(counts.completed)} label="Completed Orders" detail="Finished in this period" />
+              <MetricCard icon={Clock3} iconClassName="bg-amber-50 text-amber-600" value={String(activeOrders)} label="Orders in progress" detail="Received, preparing, or ready" />
+              <MetricCard icon={CheckCircle2} iconClassName="bg-emerald-50 text-emerald-600" value={String(counts.completed)} label="Orders served" detail="Finished in this period" />
               {totalOrderValue !== null ? (
-                <MetricCard icon={CircleDollarSign} iconClassName="bg-rose-50 text-rose-600" value={formatPrice(totalOrderValue, currency)} label="Total Order Value" detail="Authoritative order totals in this period" />
+                <MetricCard icon={CircleDollarSign} iconClassName="bg-rose-50 text-rose-600" value={formatPrice(totalOrderValue, currency)} label="Order value" detail="Total value of orders in this period" />
               ) : null}
             </section>
 

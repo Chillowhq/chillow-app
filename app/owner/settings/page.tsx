@@ -467,6 +467,7 @@ export default function SettingsPage() {
   }
 
   const handleSave = async () => {
+    let foodServiceModuleSaved = false
     try {
       setIsSaving(true)
       // 1. Save owner-only identity/profile fields.
@@ -486,6 +487,16 @@ export default function SettingsPage() {
       }
 
       const didChangeFoodService = isHotel && foodServiceEnabled !== savedFoodServiceEnabled
+
+      // Apply module changes before public reservation modes: the API validates
+      // those modes against the business's currently enabled modules.
+      if (!isManager && didChangeFoodService) {
+        await apiClient.patch("/business/settings/modules", {
+          foodServiceEnabled,
+        })
+        setSavedFoodServiceEnabled(foodServiceEnabled)
+        foodServiceModuleSaved = true
+      }
 
       // 2. Save Operating Hours
       const hoursObject = hours.reduce((acc, curr) => {
@@ -564,13 +575,6 @@ export default function SettingsPage() {
         })
       }
 
-      if (!isManager && didChangeFoodService) {
-        await apiClient.patch("/business/settings/modules", {
-          foodServiceEnabled,
-        })
-        setSavedFoodServiceEnabled(foodServiceEnabled)
-      }
-
       setPublicReservationModesDirty(false)
       await refreshUser()
       if (!isManager) await refreshSetupProgress()
@@ -578,7 +582,9 @@ export default function SettingsPage() {
     } catch (err: any) {
       console.error("Save error:", err)
       const msg = err.response?.data?.message || "Failed to save settings"
-      toast.error(msg)
+      toast.error(foodServiceModuleSaved
+        ? `Food Service was saved, but the remaining settings could not be saved: ${msg}`
+        : msg)
     } finally {
       setIsSaving(false)
     }
@@ -646,14 +652,15 @@ export default function SettingsPage() {
   }
 
   // Helper for Toggle Switches
-  const ToggleSwitch = ({ checked, onChange, label }: { checked: boolean, onChange: () => void, label?: string }) => (
+  const ToggleSwitch = ({ checked, onChange, label, disabled = false }: { checked: boolean, onChange: () => void, label?: string, disabled?: boolean }) => (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none shrink-0 ${checked ? "bg-green-500" : "bg-muted"}`}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none shrink-0 disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "bg-green-500" : "bg-muted"}`}
     >
       <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`} />
     </button>
@@ -674,9 +681,15 @@ export default function SettingsPage() {
   const hasFoodService = isHotel
     ? foodServiceEnabled
     : (capabilitySections ? capabilitySections.includes("foodService") : true)
-  const supportedReservationModes = user?.capabilities?.reservations?.modes
+  const capabilityReservationModes = user?.capabilities?.reservations?.modes
     ?.filter((mode: unknown): mode is "stay" | "timeslot" => mode === "stay" || mode === "timeslot")
     ?? []
+  const supportedReservationModes = isHotel
+    ? [...new Set([
+      ...capabilityReservationModes.filter((mode) => mode === "stay" || foodServiceEnabled),
+      ...(foodServiceEnabled ? ["timeslot" as const] : []),
+    ])]
+    : capabilityReservationModes
   const legacyPrimaryReservationMode = user?.capabilities?.reservations?.primaryMode
   const effectivePublicReservationModes = ordering.publicReservationModes
     ?? (legacyPrimaryReservationMode === "stay" || legacyPrimaryReservationMode === "timeslot"
@@ -1564,15 +1577,60 @@ export default function SettingsPage() {
                     </div>
                     <ToggleSwitch label="Hide out-of-stock items" checked={ordering.hideOutOfStock ?? false} onChange={() => setOrdering({ ...ordering, hideOutOfStock: !ordering.hideOutOfStock })} />
                   </div>
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-border/50">
-                    <div>
-                      <p className="font-bold text-foreground">Enable Reservations</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Allow customers to book online</p>
-                    </div>
-                    <ToggleSwitch label="Enable reservations" checked={ordering.reservationsEnabled ?? true} onChange={() => setOrdering({ ...ordering, reservationsEnabled: !ordering.reservationsEnabled })} />
-                  </div>
+                  {supportedReservationModes.length <= 1 ? (
+                    supportedReservationModes.length === 1 && (() => {
+                      const soleMode = supportedReservationModes[0]
+                      const singleModeEnabled = ordering.reservationsEnabled !== false
+                        && effectivePublicReservationModes.includes(soleMode)
+                      const description = soleMode === "stay"
+                        ? "Allow customers to book accommodation online."
+                        : "Allow customers to reserve tables online."
+                      return (
+                        <div className="flex items-center justify-between p-4 rounded-xl border border-border/50">
+                          <div>
+                            <p className="font-bold text-foreground">Enable Reservations</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+                          </div>
+                          <ToggleSwitch
+                            label="Enable reservations"
+                            checked={singleModeEnabled}
+                            onChange={() => {
+                              const enable = !singleModeEnabled
+                              setOrdering({
+                                ...ordering,
+                                reservationsEnabled: enable,
+                                publicReservationModes: enable
+                                  ? [soleMode]
+                                  : effectivePublicReservationModes,
+                              })
+                              setPublicReservationModesDirty(true)
+                            }}
+                          />
+                        </div>
+                      )
+                    })()
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between p-4 rounded-xl border border-border/50">
+                        <div>
+                          <p className="font-bold text-foreground">Enable Reservations</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">Allow customers to book online</p>
+                        </div>
+                        <ToggleSwitch
+                          label="Enable reservations"
+                          checked={ordering.reservationsEnabled ?? true}
+                          onChange={() => setOrdering({ ...ordering, reservationsEnabled: !(ordering.reservationsEnabled ?? true) })}
+                        />
+                      </div>
+                      {supportedReservationModes.length > 1 && ordering.reservationsEnabled === false && (
+                        <p className="-mt-3 px-4 text-sm text-muted-foreground" role="status">
+                          Public reservations are disabled globally. Your stay and table booking settings are saved and can be changed when reservations are enabled.
+                        </p>
+                      )}
+                    </>
+                  )}
 
-                  {supportedReservationModes.map((mode) => {
+                  {supportedReservationModes.length > 1 && supportedReservationModes.map((mode) => {
                     const isStay = mode === "stay"
                     const isPublic = effectivePublicReservationModes.includes(mode)
                     const title = isStay ? "Allow public stay bookings" : "Allow public table reservations"
@@ -1581,7 +1639,7 @@ export default function SettingsPage() {
                       : "Show the dining reservation flow when tables and times are ready to book."
 
                     return (
-                      <div key={mode} className="flex items-center justify-between p-4 rounded-xl border border-border/50">
+                      <div key={mode} className={`flex items-center justify-between p-4 rounded-xl border border-border/50 ${ordering.reservationsEnabled === false ? "opacity-60" : ""}`}>
                         <div>
                           <p className="font-bold text-foreground">{title}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
@@ -1589,6 +1647,7 @@ export default function SettingsPage() {
                         <ToggleSwitch
                           label={title}
                           checked={isPublic}
+                          disabled={ordering.reservationsEnabled === false}
                           onChange={() => {
                             const nextModes = isPublic
                               ? effectivePublicReservationModes.filter((reservationMode) => reservationMode !== mode)

@@ -6,7 +6,6 @@ import { BedDouble, ChevronLeft, ChevronRight, Eye, PackagePlus, PackageSearch, 
 import apiClient from "@/lib/axios-config"
 import {
   formatInventoryQuantity,
-  getInventoryDomainLabel,
   getInventoryDomainsForBusiness,
   getInventoryOperationalContexts,
   resolveInventoryOperationalContext,
@@ -88,6 +87,7 @@ function InventoryItemsCatalog() {
     isActiveFilter(initialActive) ? initialActive : "true",
   )
   const [domain, setDomain] = useState<InventoryDomain | "all">("all")
+  const [inventoryView, setInventoryView] = useState<"ingredients" | "menu_stock" | "all">("ingredients")
   const [cursor, setCursor] = useState<string | null>(null)
   const [cursorHistory, setCursorHistory] = useState<Array<string | null>>([])
   const [data, setData] = useState<InventoryItemsResponse | null>(null)
@@ -147,6 +147,7 @@ function InventoryItemsCatalog() {
             ? domainOptions.map((option) => option.value).join(",")
             : domain,
           stockStatus,
+          view: inventoryView,
           search: debouncedSearch || undefined,
           cursor: cursor || undefined,
           limit: PAGE_SIZE,
@@ -160,7 +161,7 @@ function InventoryItemsCatalog() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [active, cursor, debouncedSearch, domain, domainOptions, stockStatus, user?.businessId])
+  }, [active, cursor, debouncedSearch, domain, domainOptions, inventoryView, stockStatus, user?.businessId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -226,9 +227,9 @@ function InventoryItemsCatalog() {
     <div className="space-y-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h2 className="text-lg font-semibold">{hasLodging ? "Hotel Operations stock items" : "Stock items"}</h2>
+          <h2 className="text-lg font-semibold">{hasLodging ? "Hotel operations inventory" : "Inventory items"}</h2>
           <p className="text-sm text-muted-foreground">
-            Search items, review availability, and record stock changes with confidence.
+            Find ingredients and supplies, check what is available, and record deliveries, waste, or corrections.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -236,19 +237,33 @@ function InventoryItemsCatalog() {
           {hasLodging && canManage ? (
             <Button variant="outline" onClick={() => setRoomUsageOpen(true)}>
               <BedDouble className="size-4" aria-hidden="true" />
-              Record Room Usage
+              Record room supplies used
             </Button>
           ) : null}
           {canManage ? (
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="size-4" aria-hidden="true" />
-              Create item
+              Add inventory item
             </Button>
           ) : null}
         </div>
       </div>
 
       <Card className="gap-0 py-0">
+        {hasFoodService ? (
+          <div className="flex flex-wrap gap-2 border-b p-4" role="group" aria-label="Stock item view">
+            {([
+              ["ingredients", "Ingredients & supplies"],
+              ["menu_stock", "Menu stock"],
+              ["all", "All stock"],
+            ] as const).map(([value, label]) => (
+              <Button key={value} type="button" size="sm" variant={inventoryView === value ? "default" : "outline"} onClick={() => {
+                setInventoryView(value)
+                resetPagination()
+              }}>{label}</Button>
+            ))}
+          </div>
+        ) : null}
         <div className="grid gap-3 border-b p-4 lg:grid-cols-[minmax(240px,1fr)_180px_180px_160px_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -327,9 +342,9 @@ function InventoryItemsCatalog() {
         </div>
 
         <div className="grid gap-3 border-b bg-muted/20 px-4 py-3 text-xs text-muted-foreground sm:grid-cols-3">
-          <p><span className="font-semibold text-foreground">On hand:</span> Physical stock currently recorded.</p>
-          <p><span className="font-semibold text-foreground">Reserved:</span> Committed to orders, not yet consumed.</p>
-          <p><span className="font-semibold text-foreground">Available:</span> On hand minus reserved.</p>
+          <p><span className="font-semibold text-foreground">On hand:</span> Quantity currently recorded at your property.</p>
+          <p><span className="font-semibold text-foreground">Reserved:</span> Quantity set aside for an order or task.</p>
+          <p><span className="font-semibold text-foreground">Available:</span> On hand minus reserved quantity.</p>
         </div>
 
         {loading ? (
@@ -357,7 +372,7 @@ function InventoryItemsCatalog() {
             </h3>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
               {filtersAreDefault
-                ? "Create an item, then record its first delivery to add physical stock."
+                ? "Add an inventory item, then record its first delivery to add physical stock."
                 : "Try changing the search or stock filters to see more items."}
             </p>
             {!filtersAreDefault ? (

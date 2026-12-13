@@ -291,7 +291,7 @@ describe("MenuPage Menu Item drawer", () => {
     await user.click(screen.getByRole("button", { name: "Edit Soup" }))
     await user.clear(screen.getByPlaceholderText("Describe the item in detail..."))
     await user.type(screen.getByPlaceholderText("Describe the item in detail..."), "Updated soup")
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Available Quantity" }), { target: { value: "7" } })
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Stock adjustment" }), { target: { value: "2" } })
     fireEvent.change(screen.getByRole("spinbutton", { name: "Low Stock Alert" }), { target: { value: "3" } })
     await user.click(screen.getByRole("switch", { name: "Menu item availability" }))
     await user.click(screen.getByRole("button", { name: "Save Item" }))
@@ -416,9 +416,6 @@ describe("MenuPage Menu Item drawer", () => {
       imageUrl: "",
       businessId: "business-1",
       isAvailable: true,
-      trackStock: false,
-      stockQuantity: 3,
-      lowStockThreshold: 5,
     })
     expect(await screen.findByText("Menu save unavailable.")).toBeTruthy()
     expect((screen.getByPlaceholderText("Describe the item in detail...") as HTMLTextAreaElement).value).toBe("Still warm soup")

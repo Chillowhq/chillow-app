@@ -216,7 +216,7 @@ export default function InventoryRecipesPage() {
               setEditingRecipe(null)
               setBuilderOpen(true)
             }}>
-              <Plus className="size-4" aria-hidden="true" /> Add ingredient tracking
+              <Plus className="size-4" aria-hidden="true" /> Create recipe
             </Button>
           ) : null}
         </div>
@@ -272,7 +272,7 @@ export default function InventoryRecipesPage() {
                 setEditingRecipe(null)
                 setBuilderOpen(true)
               }}>
-                <Plus className="size-4" aria-hidden="true" /> Add ingredient tracking
+                <Plus className="size-4" aria-hidden="true" /> Create recipe
               </Button>
             ) : null}
           </CardContent>

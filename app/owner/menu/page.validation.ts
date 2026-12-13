@@ -21,7 +21,7 @@ export function validateMenuItemPriceInput(value: string) {
 }
 
 export const menuItemSchema = z.object({
-  name: z.string()
+  name: z.string().trim()
     .max(30, "Item name must be 30 characters or less.")
     .refine((value) => value.trim().length > 0, "Item name is required."),
   description: z.string()

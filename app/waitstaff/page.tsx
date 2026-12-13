@@ -142,6 +142,29 @@ export default function WaiterPage() {
     return res.data.calls as ServiceRequest[]
   }, [staffId, user?.businessId])
 
+  const servicePointRequestRef = useRef<{ staffId: string; promise: Promise<any[]> } | null>(null)
+  const fetchServicePoints = useCallback(() => {
+    if (servicePointRequestRef.current?.staffId === staffId) {
+      return servicePointRequestRef.current.promise
+    }
+
+    const request = apiClient.get("/waitstaff/service-points", {
+      headers: { "X-STAFF-ID": staffId },
+    })
+      .then((response) => Array.isArray(response.data) ? response.data : [])
+      .catch((error) => {
+        console.error("Failed to load waitstaff service points", error)
+        return []
+      })
+      .finally(() => {
+        if (servicePointRequestRef.current?.promise === request) {
+          servicePointRequestRef.current = null
+        }
+      })
+    servicePointRequestRef.current = { staffId, promise: request }
+    return request
+  }, [staffId])
+
   const fetchInitialData = async () => {
     const callsScopeAtStart = callsScopeRef.current
     const callsRevisionAtStart = callsRevisionRef.current
@@ -150,19 +173,17 @@ export default function WaiterPage() {
       setError(null)
 
       const rid = user?.businessId || ""
-      const [{ orders: newOrders }, newCalls, settingsRes, spRes] = await Promise.all([
+      const [{ orders: newOrders }, newCalls, settingsRes, servicePoints] = await Promise.all([
         fetchOrders(),
         fetchCalls(),
         apiClient.get(`/public/business-config?businessId=${rid}`),
-        apiClient.get("/waitstaff/service-points", { headers: { "X-STAFF-ID": staffId } }).catch(() => ({ data: [] }))
+        fetchServicePoints(),
       ])
 
       const spMap = new Map()
-      if (Array.isArray(spRes.data)) {
-        spRes.data.forEach((sp: any) => {
-          spMap.set(sp.servicePointId || sp._id, sp.label || sp.name)
-        })
-      }
+      servicePoints.forEach((sp: any) => {
+        spMap.set(sp.servicePointId || sp._id, sp.label || sp.name)
+      })
 
       const applyDisplayLabel = (item: any) => {
         const canonicalServicePointId =
@@ -195,7 +216,7 @@ export default function WaiterPage() {
       setRestaurant(settingsRes.data)
     } catch (err) {
       console.error("[waiter fetchInitialData]", err)
-      setError("Failed to fetch waiter data")
+      setError("Waitstaff data could not be loaded. Try again.")
     } finally {
       setLoading(false)
       setLastUpdated(new Date())
@@ -205,17 +226,16 @@ export default function WaiterPage() {
   // Effect to fetch service points so SSE events can also be mapped
   const [servicePointMap, setServicePointMap] = useState<Map<string, string>>(new Map())
   useEffect(() => {
-     if (!staffId) return
-     apiClient.get("/waitstaff/service-points", { headers: { "X-STAFF-ID": staffId } })
-       .then(res => {
-          if (Array.isArray(res.data)) {
-             const m = new Map()
-             res.data.forEach((sp: any) => m.set(sp.servicePointId || sp._id, sp.label || sp.name))
-             setServicePointMap(m)
-          }
-       })
-       .catch(err => console.error("Failed to load SP map for SSE", err))
-  }, [staffId])
+    if (!staffId) return
+    let isCurrent = true
+    fetchServicePoints().then((servicePoints) => {
+      if (!isCurrent) return
+      const map = new Map<string, string>()
+      servicePoints.forEach((sp: any) => map.set(sp.servicePointId || sp._id, sp.label || sp.name))
+      setServicePointMap(map)
+    })
+    return () => { isCurrent = false }
+  }, [fetchServicePoints, staffId])
 
   const reconcileCalls = useCallback(() => {
     if (!user?.businessId || !staffId) return Promise.resolve()
@@ -433,7 +453,7 @@ export default function WaiterPage() {
     } catch (err) {
       console.error("[mark served]", err)
       setOrders(previous)
-      toast.error("Failed to mark served")
+      toast.error("Could not mark the order as served. Try again.")
     }
   }
 
@@ -454,7 +474,7 @@ export default function WaiterPage() {
     } catch (err: any) {
       console.error("[mark paid]", err)
       setOrders(previous)
-      toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to record payment")
+      toast.error(err.response?.data?.message || err.response?.data?.error || "Could not record the payment. Try again.")
       throw err // Re-throw so the card component can handle UI states
     }
   }
@@ -498,7 +518,7 @@ export default function WaiterPage() {
         fetchInitialData()
         return
       }
-      const msg = err?.response?.data?.error || "Failed to acknowledge call"
+      const msg = err?.response?.data?.error || "Could not acknowledge the call. Try again."
       toast.error(msg)
     }
   }
@@ -525,7 +545,7 @@ export default function WaiterPage() {
         fetchInitialData()
         return
       }
-      toast.error("Failed to resolve call")
+      toast.error("Could not resolve the call. Try again.")
     }
   }
 
@@ -536,7 +556,7 @@ export default function WaiterPage() {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading waiter dashboard...</p>
+          <p className="text-muted-foreground">Loading the waitstaff dashboard...</p>
         </div>
       </div>
     )
@@ -552,7 +572,7 @@ export default function WaiterPage() {
           className={`px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-all ${filter === f ? "bg-primary text-primary-foreground shadow-md scale-105" : "bg-secondary hover:bg-secondary/80"
             }`}
         >
-          {f === "in_progress" ? "In Progress" : f}
+          {f === "placed" ? "Received" : f === "in_progress" ? "Preparing" : f === "ready" ? "Ready" : "All orders"}
           {f !== "all" && (
             <span className="ml-2 text-xs opacity-75">
               (
@@ -620,8 +640,8 @@ export default function WaiterPage() {
             <div className="w-20 h-20 rounded-full bg-secondary flex items-center justify-center mb-6">
               <UtensilsCrossed className="w-10 h-10 text-muted-foreground" />
             </div>
-            <h3 className="text-xl font-bold text-foreground mb-2">No Orders</h3>
-            <p className="text-muted-foreground">No orders in this filter.</p>
+            <h3 className="text-xl font-bold text-foreground mb-2">No orders to show</h3>
+            <p className="text-muted-foreground">There are no orders in this view right now.</p>
           </div>
         ) : (
           <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 ${isFocusMode ? 'xl:grid-cols-4 2xl:grid-cols-5' : 'xl:grid-cols-4'} gap-4`}>

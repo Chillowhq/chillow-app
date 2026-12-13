@@ -35,7 +35,19 @@ type WaitstaffCallsResponse = {
   currentVisitCalls: ServiceRequest[]
 }
 
+function getApiErrorCode(error: unknown) {
+  return (error as { response?: { data?: { code?: string } } } | null)?.response?.data?.code
+}
+
+function getWaiterUnavailableMessage(error: unknown) {
+  const code = getApiErrorCode(error)
+  if (code === "WAITER_CALL_DISABLED") return "Waiter requests are currently unavailable."
+  if (code === "BUSINESS_CLOSED") return "The restaurant is currently closed."
+  return null
+}
+
 function isSessionAuthorizationError(error: unknown) {
+  if (getWaiterUnavailableMessage(error)) return false
   const status = (error as { response?: { status?: number } } | null)?.response?.status
   return status === 401 || status === 403
 }
@@ -183,6 +195,10 @@ export function useWaitstaffRequest({
       setRecoveryError(false)
     } catch (error) {
       if (!mountedRef.current || generation !== refreshGenerationRef.current) return
+      if (getWaiterUnavailableMessage(error)) {
+        setRecoveryError(false)
+        return
+      }
       if (isSessionAuthorizationError(error)) {
         clearTableToken(servicePointId)
         setExpiredSession(true)
@@ -351,6 +367,14 @@ export function useWaitstaffRequest({
         if (mountedRef.current) setError(null)
         return call
       } catch (error) {
+        const unavailableMessage = getWaiterUnavailableMessage(error)
+        if (unavailableMessage) {
+          if (mountedRef.current) {
+            setExpiredSession(false)
+            setError(unavailableMessage)
+          }
+          return null
+        }
         if (isSessionAuthorizationError(error)) {
           clearTableToken(servicePointId)
           if (mountedRef.current) {

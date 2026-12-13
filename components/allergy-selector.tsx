@@ -16,7 +16,8 @@ const COMMON_ALLERGIES = [
   { value: "Wheat/Gluten", labelKey: "allergens.wheatGluten" },
   { value: "Sesame", labelKey: "allergens.sesame" },
 ] as const
-const MAX_SPECIAL_NOTE_CHARACTERS = 50
+const MAX_SPECIAL_NOTE_CHARACTERS = 150
+export const OTHER_ALLERGY_OPTION = "Other allergy"
 
 function limitToCharacterCount(value: string) {
   return value.slice(0, MAX_SPECIAL_NOTE_CHARACTERS)
@@ -26,6 +27,7 @@ export default function AllergySelector() {
   const { t } = useGuestTranslation()
   const { allergies, specialNotes, setAllergies, setSpecialNotes } = useCartStore()
   const [isExpanded, setIsExpanded] = useState(false)
+  const hasOtherAllergy = allergies.includes(OTHER_ALLERGY_OPTION)
   const specialNotesCharacterCount = specialNotes.length
 
   useEffect(() => {
@@ -78,24 +80,43 @@ export default function AllergySelector() {
                   {t(allergy.labelKey)}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => toggleAllergy(OTHER_ALLERGY_OPTION)}
+                aria-pressed={hasOtherAllergy}
+                className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200 border ${
+                  hasOtherAllergy
+                    ? "bg-[var(--brand-primary,var(--color-primary))] text-white shadow-md"
+                    : "bg-background text-foreground hover:bg-secondary border-border"
+                }`}
+              >
+                {hasOtherAllergy && <X className="w-3 h-3 inline mr-1" />}
+                {t("orderOptions.otherAllergy")}
+              </button>
             </div>
           </div>
 
-          {/* Special Notes */}
           <div>
             <label htmlFor="special-notes" className="text-sm text-muted-foreground block mb-2">
-              {t("orderOptions.notesLabel")}
+              {t("orderOptions.sharedNotesLabel")}
             </label>
             <textarea
               id="special-notes"
               value={specialNotes}
               onChange={(e) => setSpecialNotes(limitToCharacterCount(e.target.value))}
               maxLength={MAX_SPECIAL_NOTE_CHARACTERS}
-              aria-describedby="special-notes-character-limit"
-              placeholder={t("orderOptions.notesPlaceholder")}
+              required={hasOtherAllergy}
+              aria-invalid={hasOtherAllergy && !specialNotes.trim()}
+              aria-describedby="special-notes-validation special-notes-character-limit"
+              placeholder={t("orderOptions.sharedNotesPlaceholder")}
               rows={3}
               className="w-full px-4 py-3 rounded-lg bg-secondary text-foreground placeholder-muted-foreground border border-border focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all duration-200 resize-none"
             />
+            {hasOtherAllergy && !specialNotes.trim() && (
+              <p id="special-notes-validation" className="mt-1 text-xs text-destructive" role="alert">
+                {t("orderOptions.otherAllergyRequired")}
+              </p>
+            )}
             <p
               id="special-notes-character-limit"
               className={`mt-2 text-right text-xs ${specialNotesCharacterCount === MAX_SPECIAL_NOTE_CHARACTERS ? "text-[var(--brand-primary,var(--color-primary))]" : "text-muted-foreground"}`}

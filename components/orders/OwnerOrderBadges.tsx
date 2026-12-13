@@ -8,12 +8,15 @@ import type {
 } from "@/types/owner-orders"
 
 export function formatOrderStatus(status: OwnerOrderStatus): string {
-  if (status === "in_progress") return "In Progress"
-  return status.charAt(0).toUpperCase() + status.slice(1)
+  if (status === "placed") return "Received"
+  if (status === "in_progress") return "Preparing"
+  if (status === "ready") return "Ready"
+  if (status === "completed") return "Served"
+  return "Unknown"
 }
 
 export function formatOrderType(orderType: OwnerOrderType): string {
-  return orderType === "dine-in" ? "Dine In" : "Takeout"
+  return orderType === "dine-in" ? "Dine-in" : "Takeout"
 }
 
 const statusStyles: Record<OwnerOrderStatus, string> = {

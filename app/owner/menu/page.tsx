@@ -79,7 +79,7 @@ export interface MenuItem {
   stockQuantity?: number | null
   lowStockThreshold?: number
   inventory?: {
-    trackingState: "untracked" | "legacy" | "canonical_simple" | "canonical_recipe"
+    trackingState: "untracked" | "canonical_simple" | "canonical_recipe"
     mode: "simple" | "recipe" | null
     mappingStatus: "active" | "disabled" | null
     inventoryItemId: string | null
@@ -96,7 +96,7 @@ export interface MenuItem {
       componentCount: number
       behavior: "sidecar" | "authoritative" | null
     }
-    disabledReason?: "owner_disabled" | "legacy_rollback" | null
+    disabledReason?: "owner_disabled" | null
   }
 }
 
@@ -165,11 +165,11 @@ function getFulfillmentStation(item: MenuItem): Exclude<FulfillmentFilter, "all"
 
 function getStockPresentation(item: MenuItem): StockPresentation {
   const trackingState = item.inventory?.trackingState
-  const quantity = item.inventory?.availableQuantity ?? item.stockQuantity
-  const threshold = item.inventory?.lowStockThreshold ?? item.lowStockThreshold ?? 5
+  const quantity = item.inventory?.availableQuantity
+  const threshold = item.inventory?.lowStockThreshold ?? 5
   const unit = item.inventory?.unit || "portion"
 
-  if ((trackingState === "canonical_simple" || trackingState === "legacy") && typeof quantity === "number") {
+  if (trackingState === "canonical_simple" && typeof quantity === "number") {
     if (quantity <= 0) {
       return { key: "sold_out", label: "Sold out", className: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300" }
     }
@@ -308,6 +308,7 @@ export default function MenuPage() {
   const canManageInventory = hasManagementPermission(user, MANAGER_PERMISSIONS.INVENTORY_MANAGE)
   const canAdjustInventory = hasManagementPermission(user, MANAGER_PERMISSIONS.INVENTORY_ADJUST)
   const canConfigureSimpleStock = canManageMenu && canManageInventory && canAdjustInventory
+  const canToggleSimpleStock = canManageMenu && canManageInventory
   const canRemoveSimpleStockInventory = canManageMenu && canManageInventory
   const canManageOperationalSettings = hasManagementPermission(user, MANAGER_PERMISSIONS.SETTINGS_OPERATIONAL_MANAGE)
   const [items, setItems] = useState<MenuItem[]>([])
@@ -330,6 +331,7 @@ export default function MenuPage() {
   const [imageUploadError, setImageUploadError] = useState<string | null>(null)
   const [itemToDelete, setItemToDelete] = useState<MenuItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const deleteInFlight = useRef(false)
   const [deletionPreview, setDeletionPreview] = useState<SimpleStockMenuRemovalPreview | null>(null)
   const [deletionPreviewLoading, setDeletionPreviewLoading] = useState(false)
   const [deletionPreviewError, setDeletionPreviewError] = useState<string | null>(null)
@@ -338,6 +340,9 @@ export default function MenuPage() {
   const [availabilityUpdatingId, setAvailabilityUpdatingId] = useState<string | null>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const categorySubmissionInFlight = useRef(false)
+  const stockRequestKey = useRef("")
+  const lastMenuRefreshAt = useRef(0)
+  const menuRefreshInFlight = useRef(false)
 
   const {
     register: registerCategory,
@@ -379,6 +384,7 @@ export default function MenuPage() {
     },
   })
   const [itemFeatureState, setItemFeatureState] = useState<MenuItemFeatureState>(getMenuItemFeatureDefaultValues)
+  const [stockAdjustment, setStockAdjustment] = useState("")
   const [saveError, setSaveError] = useState<string | null>(null)
   const saveInFlight = useRef(false)
 
@@ -402,49 +408,83 @@ export default function MenuPage() {
   }
 
 
-  const fetchMenuItems = async () => {
-    setIsLoading(true)
-    setLoadError(null)
+  const fetchMenuItems = async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (!silent) {
+      setIsLoading(true)
+      setLoadError(null)
+    }
     try {
       const res = await apiClient.get("/menu-items", {
         params: { businessId: user?.businessId }
       })
       setItems(res.data)
+      return res.data as MenuItem[]
     } catch (err) {
       console.error("[fetchMenuItems]", err)
-      setLoadError("We couldn't load your menu items. Please try again.")
+      if (!silent) setLoadError("We couldn't load your menu items. Please try again.")
+      return null
     } finally {
-      setIsLoading(false)
-      setHasLoadedMenuItems(true)
+      if (!silent) {
+        setIsLoading(false)
+        setHasLoadedMenuItems(true)
+      }
     }
   }
 
+  useEffect(() => {
+    if (!user) return
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== "visible") return
+      const now = Date.now()
+      if (menuRefreshInFlight.current || now - lastMenuRefreshAt.current < 5_000) return
+      menuRefreshInFlight.current = true
+      lastMenuRefreshAt.current = now
+      void fetchMenuItems({ silent: true }).finally(() => {
+        menuRefreshInFlight.current = false
+      })
+    }
+    window.addEventListener("focus", refreshOnReturn)
+    document.addEventListener("visibilitychange", refreshOnReturn)
+    return () => {
+      window.removeEventListener("focus", refreshOnReturn)
+      document.removeEventListener("visibilitychange", refreshOnReturn)
+    }
+  }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Handlers
-  const handleOpenModal = (item?: MenuItem) => {
+  const handleOpenModal = async (item?: MenuItem) => {
     setSimpleStockSignal(null)
     setImageUploadError(null)
     setSaveError(null)
+    setStockAdjustment("")
+    stockRequestKey.current = crypto.randomUUID()
     if (item) {
-      setEditingItem(item)
+      const refreshedItems = await fetchMenuItems({ silent: true })
+      const latestItem = refreshedItems?.find((candidate) => candidate._id === item._id)
+      if (!latestItem) {
+        toast.error("Could not refresh this menu item. Please try again.")
+        return
+      }
+      setEditingItem(latestItem)
       resetMenuItemForm({
-        name: item.name,
-        description: item.description,
-        price: String(item.price),
-        prepTimeMinutes: item.fulfillmentBehavior === "direct" ? "" : String(item.prepTimeMinutes ?? 10),
-        category: item.category,
-        type: item.type,
-        fulfillmentStation: item.fulfillmentStation || (item.type === "drinks" ? "bar" : "kitchen"),
-        fulfillmentBehavior: item.fulfillmentBehavior || (item.type === "drinks" ? "direct" : "prepared"),
-        isAvailable: item.manualIsAvailable ?? item.isAvailable,
+        name: latestItem.name,
+        description: latestItem.description,
+        price: String(latestItem.price),
+        prepTimeMinutes: latestItem.fulfillmentBehavior === "direct" ? "" : String(latestItem.prepTimeMinutes ?? 10),
+        category: latestItem.category,
+        type: latestItem.type,
+        fulfillmentStation: latestItem.fulfillmentStation || (latestItem.type === "drinks" ? "bar" : "kitchen"),
+        fulfillmentBehavior: latestItem.fulfillmentBehavior || (latestItem.type === "drinks" ? "direct" : "prepared"),
+        isAvailable: latestItem.manualIsAvailable ?? latestItem.isAvailable,
       })
       setItemFeatureState({
-        imageUrl: item.imageUrl || "",
-        trackStock: item.inventory?.mode === "simple"
-          ? item.inventory.mappingStatus === "active"
-          : item.trackStock || false,
-        stockQuantity: item.stockQuantity ?? null,
-        lowStockThreshold: String(item.lowStockThreshold ?? 5),
-        stockUnit: item.inventory?.unit || "piece",
+        imageUrl: latestItem.imageUrl || "",
+        trackStock: latestItem.inventory?.mode === "simple"
+          ? latestItem.inventory.mappingStatus === "active"
+          : false,
+        stockQuantity: latestItem.inventory?.availableQuantity ?? null,
+        lowStockThreshold: String(latestItem.lowStockThreshold ?? 5),
+        stockUnit: latestItem.inventory?.unit || "piece",
       })
     } else {
       setEditingItem(null)
@@ -461,7 +501,7 @@ export default function MenuPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get("create") === "1") {
-      handleOpenModal()
+      void handleOpenModal()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -583,6 +623,10 @@ export default function MenuPage() {
       toast.error("Available Quantity must be a whole number of zero or more.")
       return
     }
+    if (stockAdjustment.trim() && (!/^-?\d+$/.test(stockAdjustment.trim()) || !Number.isSafeInteger(Number(stockAdjustment)))) {
+      toast.error("Stock adjustment must be a whole number.")
+      return
+    }
 
     saveInFlight.current = true
     setSimpleStockSignal(null)
@@ -611,13 +655,9 @@ export default function MenuPage() {
           : {
               ...basePayload,
               isAvailable: values.isAvailable,
-              trackStock: itemFeatureState.trackStock,
-              stockQuantity: itemFeatureState.stockQuantity,
-              lowStockThreshold: threshold,
             })
 
-        if (mapped) {
-          if (simpleMapped) {
+        if (simpleMapped) {
             const currentlyEnabled = editingItem.inventory?.mappingStatus === "active"
             if (Boolean(itemFeatureState.trackStock) !== currentlyEnabled) {
               await apiClient.patch(
@@ -625,37 +665,61 @@ export default function MenuPage() {
                 { enabled: Boolean(itemFeatureState.trackStock) },
               )
             }
-            if (itemFeatureState.trackStock && currentlyEnabled) {
-              if (threshold !== (editingItem.lowStockThreshold ?? 5)) {
+            if (itemFeatureState.trackStock) {
+              if (!currentlyEnabled || threshold !== (editingItem.inventory?.lowStockThreshold ?? editingItem.lowStockThreshold ?? 5)) {
                 await apiClient.patch(
                   `/owner/inventory/simple-stock/menu-items/${editingItem._id}/settings`,
                   { lowStockThreshold: threshold },
                 )
               }
-              const currentQuantity = editingItem.stockQuantity ?? 0
-              const delta = requestedQuantity - currentQuantity
-              if (delta !== 0) {
-                await apiClient.post(
-                  `/owner/inventory/simple-stock/menu-items/${editingItem._id}/adjust`,
-                  {
-                    quantity: Math.abs(delta),
-                    unit: editingItem.inventory?.unit || itemFeatureState.stockUnit,
-                    direction: delta > 0 ? "increase" : "decrease",
-                    reason: "data_correction",
-                    reference: `menu-item:${editingItem._id}`,
-                    note: "Owner menu stock adjustment",
-                  },
-                  { headers: { "Idempotency-Key": crypto.randomUUID() } },
-                )
+              if (currentlyEnabled && stockAdjustment.trim()) {
+                const refreshedItems = await fetchMenuItems({ silent: true })
+                const currentItem = refreshedItems?.find((candidate) => candidate._id === editingItem._id)
+                const currentQuantity = currentItem?.inventory?.availableQuantity
+                if (
+                  currentItem?.inventory?.mode !== "simple" ||
+                  currentItem.inventory.mappingStatus !== "active" ||
+                  typeof currentQuantity !== "number" || !Number.isSafeInteger(currentQuantity) ||
+                  currentQuantity < 0
+                ) {
+                  setSaveError("Stock changed while you were editing. The menu has been refreshed; review the latest stock and try again.")
+                  toast.error("Stock changed while you were editing. Review the latest stock before trying again.")
+                  return
+                }
+                const delta = Number(stockAdjustment)
+                if (delta !== 0) {
+                  await apiClient.post(
+                    `/owner/inventory/simple-stock/menu-items/${editingItem._id}/adjust`,
+                    {
+                      quantity: Math.abs(delta),
+                      unit: currentItem.inventory.unit || itemFeatureState.stockUnit,
+                      direction: delta > 0 ? "increase" : "decrease",
+                      reason: "data_correction",
+                      reference: `menu-item:${editingItem._id}`,
+                      note: "Owner menu stock adjustment",
+                    },
+                    { headers: { "Idempotency-Key": stockRequestKey.current } },
+                  )
+                }
               }
             }
-          }
-          if (values.isAvailable !== (editingItem.manualIsAvailable ?? editingItem.isAvailable)) {
-            await apiClient.patch(`/menu-items/${editingItem._id}/availability`, {
-              businessId: user?.businessId,
-              isAvailable: values.isAvailable,
-            })
-          }
+        } else if (itemFeatureState.trackStock) {
+          await apiClient.post(
+            `/owner/inventory/simple-stock/menu-items/${editingItem._id}/setup`,
+            {
+              stockUnit: itemFeatureState.stockUnit,
+              openingQuantity: requestedQuantity,
+              lowStockThreshold: threshold,
+              ...resolution,
+            },
+            { headers: { "Idempotency-Key": stockRequestKey.current } },
+          )
+        }
+        if (mapped && values.isAvailable !== (editingItem.manualIsAvailable ?? editingItem.isAvailable)) {
+          await apiClient.patch(`/menu-items/${editingItem._id}/availability`, {
+            businessId: user?.businessId,
+            isAvailable: values.isAvailable,
+          })
         }
       } else if (itemFeatureState.trackStock) {
         await apiClient.post(
@@ -669,7 +733,7 @@ export default function MenuPage() {
             stockUnit: itemFeatureState.stockUnit,
             ...resolution,
           },
-          { headers: { "Idempotency-Key": crypto.randomUUID() } },
+          { headers: { "Idempotency-Key": stockRequestKey.current } },
         )
       } else {
         await apiClient.post("/menu-items", {
@@ -686,8 +750,21 @@ export default function MenuPage() {
     } catch (err) {
       console.error("[handleSave]", err)
       const duplicateSignal = getInventoryDuplicateSignal(err)
-      if (!editingItem && itemFeatureState.trackStock && duplicateSignal) {
+      if (itemFeatureState.trackStock && duplicateSignal) {
         setSimpleStockSignal(duplicateSignal)
+        return
+      }
+      if ((err as { response?: { status?: number } })?.response?.status === 409) {
+        const freshItems = await fetchMenuItems({ silent: true })
+        const freshItem = freshItems?.find((candidate) => candidate._id === editingItem?._id)
+        const freshQuantity = freshItem?.inventory?.availableQuantity
+        if (typeof freshQuantity === "number") {
+          setItemFeatureState((current) => ({ ...current, stockQuantity: freshQuantity }))
+        }
+        const detail = getRequestErrorMessage(err, "Stock could not be updated.")
+        const staleMessage = `${detail} ${freshItems ? "Menu data was refreshed; review stock before retrying." : "Refresh the menu before retrying."}`
+        setSaveError(staleMessage)
+        toast.error(staleMessage)
         return
       }
       const message = getRequestErrorMessage(err, "Failed to save menu item. Please try again.")
@@ -785,6 +862,8 @@ export default function MenuPage() {
   }
 
   const handleDeleteConfirm = async (item: MenuItem, removeInventory = false) => {
+    if (deleteInFlight.current) return
+    deleteInFlight.current = true
     setIsDeleting(true)
     setDeletionPreviewError(null)
     try {
@@ -800,11 +879,19 @@ export default function MenuPage() {
       setItems((current) => current.filter((candidate) => candidate._id !== item._id))
       setItemToDelete(null)
       toast.success(removeInventory ? "Menu item and linked inventory removed." : "Menu item removed.")
+      await fetchMenuItems()
     } catch (err) {
       console.error("[handleDelete]", err)
+      if ((err as { response?: { status?: number } })?.response?.status === 404) {
+        setItemToDelete(null)
+        await fetchMenuItems()
+        toast.info("This item could not be found. The menu has been refreshed.")
+        return
+      }
       const message = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error
       setDeletionPreviewError(typeof message === "string" ? message : "Failed to remove this item")
     } finally {
+      deleteInFlight.current = false
       setIsDeleting(false)
     }
   }
@@ -1309,14 +1396,14 @@ export default function MenuPage() {
                 <h2 id="stock-ingredients-heading" className="text-xs font-black uppercase tracking-[0.16em] text-[#00225B] dark:text-blue-200">Stock &amp; Ingredients</h2>
                 <p className="mt-1 text-xs text-muted-foreground">Choose whether customers can order this item and review the ingredients used to make it.</p>
               </div>
-              {editingItem?.inventory?.mode === "recipe" ? (
+              {editingItem?.inventory?.mode === "recipe" && (
                 <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
                   <p className="text-sm font-bold text-foreground">Ingredients tracked</p>
                   <p className="mt-1 text-xs font-medium text-muted-foreground">{editingItem.inventory.recipeComponentCount ?? 0} {pluralize(editingItem.inventory.recipeComponentCount ?? 0, "ingredient")} are recorded when staff prepare this item. Low or missing ingredient stock will not stop customers from ordering it. Use the Available switch to pause sales.</p>
                 </div>
-              ) : (
-                <div className="space-y-4 rounded-xl border border-border bg-secondary/30 p-4">
-                  {editingItem?.inventory?.ingredientTracking?.configured && (
+              )}
+              <div className="space-y-4 rounded-xl border border-border bg-secondary/30 p-4">
+                  {editingItem?.inventory?.mode === "simple" && editingItem.inventory.ingredientTracking?.configured && (
                     <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
                       <p className="text-sm font-bold text-foreground">Sellable stock and ingredients</p>
                       <p className="mt-1 text-xs font-medium text-muted-foreground">Sellable stock: {formatInventoryQuantity(editingItem.inventory.availableQuantity ?? 0, editingItem.inventory.unit || "portion")}. {editingItem.inventory.ingredientTracking.componentCount} {pluralize(editingItem.inventory.ingredientTracking.componentCount, "ingredient")} are recorded when staff prepare this item. If Simple Stock is off, the Available switch decides whether customers can order it.</p>
@@ -1330,7 +1417,7 @@ export default function MenuPage() {
                     <Switch
                       checked={itemFeatureState.trackStock || false}
                       onCheckedChange={(checked) => setItemFeatureState((current) => ({ ...current, trackStock: checked }))}
-                      disabled={editingItem?.inventory?.mappingStatus ? !canManageInventory : !editingItem && !canConfigureSimpleStock}
+                      disabled={editingItem?.inventory?.mode === "simple" ? !canToggleSimpleStock : !canConfigureSimpleStock}
                       aria-label={editingItem?.inventory?.mappingStatus ? "Enable Simple Stock" : "Track with Simple Stock"}
                     />
                   </label>
@@ -1339,12 +1426,13 @@ export default function MenuPage() {
                       <div className="grid grid-cols-1 gap-4 border-t border-border/60 pt-4 sm:grid-cols-3">
                         <div>
                           <label htmlFor="menu-stock-quantity" className="mb-1.5 block text-xs font-bold text-foreground">Available Quantity</label>
-                          <input id="menu-stock-quantity" type="number" value={itemFeatureState.stockQuantity === null ? "" : itemFeatureState.stockQuantity} min="0" step="1" placeholder="e.g. 20" aria-invalid={stockQuantityInvalid} aria-describedby={stockQuantityInvalid ? "menu-stock-quantity-error" : undefined} disabled={Boolean(editingItem?.inventory?.mappingStatus) && (editingItem?.inventory?.mappingStatus !== "active" || !canAdjustInventory)} onChange={(event) => setItemFeatureState((current) => ({ ...current, stockQuantity: event.target.value ? Number(event.target.value) : null }))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-60" />
+                          <input id="menu-stock-quantity" type="number" value={itemFeatureState.stockQuantity === null ? "" : itemFeatureState.stockQuantity} min="0" step="1" placeholder="e.g. 20" aria-invalid={stockQuantityInvalid} aria-describedby={stockQuantityInvalid ? "menu-stock-quantity-error" : undefined} disabled={!canAdjustInventory || editingItem?.inventory?.mode === "simple"} onChange={(event) => setItemFeatureState((current) => ({ ...current, stockQuantity: event.target.value ? Number(event.target.value) : null }))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/20 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-60" />
                           {stockQuantityInvalid && <p id="menu-stock-quantity-error" role="alert" className="mt-1 text-[11px] font-semibold text-destructive">Use a whole number of zero or more.</p>}
+                          {editingItem?.inventory?.mode === "simple" && editingItem.inventory.mappingStatus === "active" && canAdjustInventory ? <div className="mt-3"><label htmlFor="menu-stock-adjustment" className="mb-1.5 block text-xs font-bold">Stock adjustment</label><input id="menu-stock-adjustment" type="number" step="1" value={stockAdjustment} onChange={(event) => setStockAdjustment(event.target.value)} placeholder="e.g. +2 or -2" className="h-11 w-full rounded-xl border bg-background px-3 text-sm" /><p className="mt-1 text-xs text-muted-foreground">Enter the quantity to add or remove. Current stock may change as orders arrive.</p></div> : null}
                         </div>
                         <div>
                           <label className="mb-1.5 block text-xs font-bold text-foreground">Stock Unit</label>
-                          {!editingItem ? (
+                          {editingItem?.inventory?.mode !== "simple" ? (
                             <ModernSelect compact ariaLabel="Stock unit" value={itemFeatureState.stockUnit} options={[{ value: "piece", label: "Pieces" }, { value: "bottle", label: "Bottles" }, { value: "can", label: "Cans" }, { value: "pack", label: "Packs" }, { value: "portion", label: "Portions" }]} onValueChange={(value) => setItemFeatureState((current) => ({ ...current, stockUnit: value as MenuItemFeatureState["stockUnit"] }))} />
                           ) : (
                             <div className="flex h-11 items-center rounded-xl border border-border bg-muted/40 px-3 text-sm font-semibold capitalize">{editingItem.inventory?.unit || "units"}</div>
@@ -1356,7 +1444,7 @@ export default function MenuPage() {
                           {lowStockThresholdInvalid && <p id="menu-low-stock-error" role="alert" className="mt-1 text-[11px] font-semibold text-destructive">Use a whole number of zero or more.</p>}
                         </div>
                       </div>
-                      {!editingItem && simpleStockSignal && (
+                      {simpleStockSignal && (
                         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
                           <p className="text-sm font-bold">{simpleStockSignal.conflictType === "strong" ? simpleStockSignal.candidate.isActive ? "An inventory item already matches this stock item" : "A matching inventory item is inactive" : "A similarly named inventory item uses another category"}</p>
                           <p className="mt-1 text-xs font-medium">{simpleStockSignal.candidate.name}{simpleStockSignal.candidate.category ? ` · ${simpleStockSignal.candidate.category}` : " · No category"}{` · ${formatInventoryQuantity(simpleStockSignal.candidate.availableQuantity, simpleStockSignal.candidate.trackingUnit)}`}</p>
@@ -1368,8 +1456,7 @@ export default function MenuPage() {
                       )}
                     </>
                   )}
-                </div>
-              )}
+              </div>
             </section>
           </div>
           {saveError ? <div className="px-5 pb-3"><FormNotice>{saveError}</FormNotice></div> : null}

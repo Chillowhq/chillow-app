@@ -29,6 +29,7 @@
     "test:inventory-phase6a": "node --test inventory-phase6a-ui.test.mjs",
     "test:inventory-phase6b": "node --test inventory-phase6a-ui.test.mjs inventory-phase6b-ui.test.mjs",
     "test:inventory-phase6c": "node --test inventory-phase6a-ui.test.mjs inventory-phase6b-ui.test.mjs inventory-phase6c-ui.test.mjs",
+    "test:inventory-menu-stock": "node --test inventory-menu-stock-workspace-ui.test.mjs",
     "test:inventory-lifecycle": "node --test inventory-phase6a-ui.test.mjs inventory-phase6b-ui.test.mjs inventory-phase6c-ui.test.mjs inventory-lifecycle-ui.test.mjs co-owner-access-ui.test.mjs",
     "test:inventory-coexistence": "node --test inventory-coexistence-ui.test.mjs inventory-phase3-ui.test.mjs inventory-phase4-ui.test.mjs inventory-phase6b-ui.test.mjs inventory-lifecycle-ui.test.mjs",
     "test:hotel-inventory-phase1": "node --test hotel-operational-inventory-ui.test.mjs inventory-phase6a-ui.test.mjs inventory-lifecycle-ui.test.mjs co-owner-access-ui.test.mjs",

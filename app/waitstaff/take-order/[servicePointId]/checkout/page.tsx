@@ -142,6 +142,7 @@ export default function WaiterCheckoutPage() {
 
     try {
       const cartItems = items.map((item) => ({
+        menuItemId: item.id,
         itemName: item.name,
         quantity: item.quantity,
         price: item.price,

@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Scale,
   TriangleAlert,
+  UtensilsCrossed,
 } from "lucide-react"
 import apiClient from "@/lib/axios-config"
 import { Button } from "@/components/ui/button"
@@ -77,6 +78,8 @@ export default function InventoryOverviewPage() {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [movementTarget, setMovementTarget] = useState<MovementTarget | null>(null)
+  const [menuCount, setMenuCount] = useState<number | null>(null)
+  const [menuCountError, setMenuCountError] = useState(false)
 
   const inventoryParams = useMemo(() => ({
     domain: domainOptions.map((option) => option.value).join(","),
@@ -137,6 +140,33 @@ export default function InventoryOverviewPage() {
     return () => controller.abort()
   }, [loadOverview])
 
+  useEffect(() => {
+    if (!user?.businessId) return
+    let controller: AbortController
+    const loadMenuCount = async () => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      setMenuCount(null)
+      setMenuCountError(false)
+      try {
+        const response = await apiClient.get<unknown[]>("/menu-items", { params: { businessId: user.businessId }, signal })
+        if (!signal.aborted) setMenuCount(response.data.length)
+      } catch {
+        if (!signal.aborted) setMenuCountError(true)
+      }
+    }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadMenuCount()
+    }
+    void loadMenuCount()
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+    return () => {
+      controller?.abort()
+      document.removeEventListener("visibilitychange", refreshWhenVisible)
+    }
+  }, [user?.businessId])
+
   const handleMovementCompleted = (result: InventoryMovementResponse) => {
     setMovementTarget(null)
     setAttentionItems((current) => current.map((item) => (
@@ -151,9 +181,9 @@ export default function InventoryOverviewPage() {
 
   if ((authLoading || loading) && !overview) {
     return (
-      <div className="space-y-6" aria-label="Loading inventory overview">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-36 rounded-xl" />)}
+      <div className="@container space-y-6" aria-label="Loading inventory overview">
+        <div className="grid gap-3 @[400px]:grid-cols-2 @[650px]:grid-cols-3 @[850px]:grid-cols-5">
+          {[0, 1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-36 rounded-xl" />)}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
           <Skeleton className="h-72 rounded-xl" />
@@ -182,9 +212,17 @@ export default function InventoryOverviewPage() {
   const inStockItems = Math.max(0, summary.activeItems - summary.lowStockItems - summary.outOfStockItems)
   const summaryCards = [
     {
-      label: "Total items",
+      label: "Menu items",
+      value: menuCountError ? "—" : menuCount ?? "…",
+      description: menuCountError ? "Count unavailable. Open menu items to retry." : "Items on your menu.",
+      icon: UtensilsCrossed,
+      tone: "bg-primary/10 text-primary",
+      href: buildInventoryHref("/owner/inventory/menu-items", operationalContext, includeContext),
+    },
+    {
+      label: "Stock items",
       value: summary.activeItems,
-      description: "Active catalog items",
+      description: "Ingredients and supplies",
       icon: Boxes,
       tone: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
@@ -192,15 +230,15 @@ export default function InventoryOverviewPage() {
     {
       label: "In stock",
       value: inStockItems,
-      description: "Ready to use",
+      description: "Available after existing orders",
       icon: PackageCheck,
       tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
     },
     {
-      label: "Low stock",
+      label: "Running low",
       value: summary.lowStockItems,
-      description: "Above zero and at alert level",
+      description: "Available stock has reached its alert level",
       icon: TriangleAlert,
       tone: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true", stockStatus: "low_stock" }),
@@ -219,21 +257,21 @@ export default function InventoryOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby="inventory-summary-heading">
+      <section className="@container" aria-labelledby="inventory-summary-heading">
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h2 id="inventory-summary-heading" className="text-lg font-semibold">Stock overview</h2>
-            <p className="text-sm text-muted-foreground">Availability already accounts for reserved stock.</p>
+            <p className="text-sm text-muted-foreground">Available stock shows what's left after setting aside items for existing orders.</p>
           </div>
           {loading ? <RefreshCw className="size-4 animate-spin text-muted-foreground" aria-label="Refreshing inventory overview" /> : null}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 @[400px]:grid-cols-2 @[650px]:grid-cols-3 @[850px]:grid-cols-5">
           {summaryCards.map((card) => {
             const Icon = card.icon
             return (
               <Link key={card.label} href={card.href} className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Card className="h-full gap-4 py-5 transition-colors group-hover:border-primary/40">
-                  <CardHeader className="flex-row items-start justify-between space-y-0 px-5">
+                <Card className="h-full gap-3 py-4 transition-colors group-hover:border-primary/40">
+                  <CardHeader className="flex-row items-start justify-between space-y-0 px-4">
                     <div>
                       <CardDescription>{card.label}</CardDescription>
                       <CardTitle className="mt-3 text-3xl tabular-nums">{card.value}</CardTitle>
@@ -242,9 +280,9 @@ export default function InventoryOverviewPage() {
                       <Icon className="size-5" aria-hidden="true" />
                     </div>
                   </CardHeader>
-                  <CardContent className="flex items-center justify-between px-5 text-sm text-muted-foreground">
+                  <CardContent className="flex items-center justify-between gap-2 px-4 text-sm text-muted-foreground">
                     <span>{card.description}</span>
-                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </CardContent>
                 </Card>
               </Link>

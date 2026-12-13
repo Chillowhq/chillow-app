@@ -108,7 +108,6 @@ export function RecipeBuilderDialog({
   const [selectedMenuItemId, setSelectedMenuItemId] = useState("")
   const [components, setComponents] = useState<DraftComponent[]>([])
   const [enabled, setEnabled] = useState(true)
-  const [replaceConfirmed, setReplaceConfirmed] = useState(false)
   const [ingredientPickerOpen, setIngredientPickerOpen] = useState(false)
   const [ingredientSearch, setIngredientSearch] = useState("")
   const [loading, setLoading] = useState(false)
@@ -125,7 +124,6 @@ export function RecipeBuilderDialog({
     const loadBuilder = async () => {
       setLoading(true)
       setError(null)
-      setReplaceConfirmed(false)
       setRemovalFromEmptyIngredients(false)
       setIngredientSearch("")
       try {
@@ -174,12 +172,6 @@ export function RecipeBuilderDialog({
   const selectedMenuItem = menuItems.find((item) => menuItemId(item) === selectedMenuItemId) || null
   const isAddingToSimpleStock = selectedMenuItem?.inventory?.mode === "simple" ||
     Boolean(recipe?.simpleStock)
-  const isReplacingLegacyStock = !recipe && (
-    selectedMenuItem?.inventory?.trackingState === "legacy" ||
-    selectedMenuItem?.trackStock === true && !selectedMenuItem?.inventory?.mode
-  )
-  const replacementRequired = isReplacingLegacyStock
-
   const availableMenuItems = useMemo(() => menuItems
     .filter((item) => recipe || (
       item.inventory?.mode !== "recipe" && !item.inventory?.ingredientTracking?.configured
@@ -192,12 +184,20 @@ export function RecipeBuilderDialog({
   )
   const ingredientMatches = useMemo(() => {
     const query = ingredientSearch.trim().toLowerCase()
+    const ownSimpleStockId = selectedMenuItem?.inventory?.mode === "simple"
+      ? selectedMenuItem.inventory.inventoryItemId
+      : null
     return inventoryItems.filter((item) => (
+      item.inventoryItemId !== ownSimpleStockId &&
       item.isActive &&
       !selectedIngredientIds.has(item.inventoryItemId) &&
       (!query || item.name.toLowerCase().includes(query) || item.category?.toLowerCase().includes(query))
-    )).slice(0, 50)
-  }, [ingredientSearch, inventoryItems, selectedIngredientIds])
+    )).sort((left, right) => {
+      const leftDedicated = left.inventoryItemId.startsWith("inv_menu_") ? 1 : 0
+      const rightDedicated = right.inventoryItemId.startsWith("inv_menu_") ? 1 : 0
+      return leftDedicated - rightDedicated || left.name.localeCompare(right.name)
+    }).slice(0, 50)
+  }, [ingredientSearch, inventoryItems, selectedIngredientIds, selectedMenuItem])
 
   const costProjection = useMemo(() => {
     const lines = components.map((component) => {
@@ -298,11 +298,6 @@ export function RecipeBuilderDialog({
       setError("Active recipes cannot use inactive inventory items")
       return
     }
-    if (replacementRequired && !replaceConfirmed) {
-      setError("Confirm the stock-system replacement before saving")
-      return
-    }
-
     setSaving(true)
     try {
       const response = await apiClient.put<InventoryRecipeResponse>(
@@ -314,7 +309,6 @@ export function RecipeBuilderDialog({
             unit: component.unit,
           })),
           enabled,
-          replaceLegacyStock: isReplacingLegacyStock && replaceConfirmed,
         },
       )
       toast.success(recipe ? "Recipe updated" : "Recipe created")
@@ -355,10 +349,10 @@ export function RecipeBuilderDialog({
         <form onSubmit={submit} className="space-y-5">
           <DialogHeader>
             <DialogTitle>
-              {recipe ? "Edit ingredient recipe" : isAddingToSimpleStock ? "Add Ingredient Tracking" : "Create ingredient recipe"}
+              {recipe ? "Update ingredients for a menu item" : isAddingToSimpleStock ? "Track ingredients for a menu item" : "Set up ingredients for a menu item"}
             </DialogTitle>
             <DialogDescription>
-              Set how much inventory one sale of this menu item uses.
+              Choose a menu item and specify the ingredients needed to prepare one serving.
             </DialogDescription>
           </DialogHeader>
 
@@ -379,10 +373,7 @@ export function RecipeBuilderDialog({
                   <Label>Menu item</Label>
                   <Select
                     value={selectedMenuItemId}
-                    onValueChange={(value) => {
-                      setSelectedMenuItemId(value)
-                      setReplaceConfirmed(false)
-                    }}
+                    onValueChange={setSelectedMenuItemId}
                     disabled={Boolean(recipe) || saving}
                   >
                     <SelectTrigger aria-label="Menu item">
@@ -403,8 +394,8 @@ export function RecipeBuilderDialog({
 
                 <div className="flex items-center justify-between rounded-lg border px-4 py-3">
                   <div>
-                    <Label htmlFor="recipe-enabled">Recipe active</Label>
-                    <p className="mt-1 text-xs text-muted-foreground">Disabled recipes are not used for inventory.</p>
+                    <Label htmlFor="recipe-enabled">Track ingredient usage</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">When enabled, Chillow records ingredient usage as orders are prepared.</p>
                   </div>
                   <Switch id="recipe-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={saving} />
                 </div>
@@ -415,43 +406,18 @@ export function RecipeBuilderDialog({
                   <p className="text-sm font-semibold">Simple Stock remains active.</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {selectedMenuItem?.name || recipe?.menuItem?.name || "This menu item"} currently has{" "}
-                    {recipe?.simpleStock?.availableQuantity ?? selectedMenuItem?.inventory?.availableQuantity ?? selectedMenuItem?.stockQuantity ?? "its current"}{" "}
+                    {recipe?.simpleStock?.availableQuantity ?? selectedMenuItem?.inventory?.availableQuantity ?? "its current"}{" "}
                     {recipe?.simpleStock?.unit || selectedMenuItem?.inventory?.unit || "portions"} available.
                     Ingredient tracking records what is used during preparation and does not change the sellable portion count.
                   </p>
                 </div>
               ) : null}
 
-              {replacementRequired ? (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                  <div className="flex gap-3">
-                    <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="text-sm font-semibold">
-                        Replace legacy stock tracking
-                      </p>
-                      <p className="mt-1 text-xs">
-                        Saving converts this menu item to an ingredient recipe. Existing order reservations can prevent a safe replacement.
-                      </p>
-                      <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-medium">
-                        <input
-                          type="checkbox"
-                          checked={replaceConfirmed}
-                          onChange={(event) => setReplaceConfirmed(event.target.checked)}
-                          className="mt-0.5 size-4 accent-primary"
-                        />
-                        I understand and want to replace the current stock mapping.
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
               <section aria-labelledby="recipe-ingredients-heading" className="rounded-xl border">
                 <div className="flex flex-col justify-between gap-3 border-b p-4 sm:flex-row sm:items-center">
                   <div>
-                    <h3 id="recipe-ingredients-heading" className="font-semibold">Ingredients</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Quantities are per one menu item sold.</p>
+                    <h3 id="recipe-ingredients-heading" className="font-semibold">Ingredients used to prepare this item</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">Select ingredients from your inventory and enter how much of each is needed to prepare one serving.</p>
                   </div>
                   <Popover open={ingredientPickerOpen} onOpenChange={setIngredientPickerOpen}>
                     <PopoverTrigger asChild>
@@ -500,7 +466,7 @@ export function RecipeBuilderDialog({
 
                 {components.length === 0 ? (
                   <div className="p-8 text-center text-sm text-muted-foreground">
-                    Add the first inventory ingredient to build this recipe.
+                    No ingredients added yet. Add the ingredients used to prepare this menu item.
                   </div>
                 ) : (
                   <div className="divide-y">
@@ -596,9 +562,9 @@ export function RecipeBuilderDialog({
                     <CircleDollarSign className="size-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 id="recipe-cost-heading" className="font-semibold">Estimated ingredient cost</h3>
+                    <h3 id="recipe-cost-heading" className="font-semibold">Cost to prepare one serving</h3>
                     {components.length === 0 ? (
-                      <p className="mt-1 text-sm text-muted-foreground">Add ingredients to calculate an estimate.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Add ingredients to see the estimated cost of preparing one serving.</p>
                     ) : costProjection.currencies.length > 1 ? (
                       <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
                         A total cannot be calculated because ingredient costs use multiple currencies: {costProjection.currencies.join(", ")}.

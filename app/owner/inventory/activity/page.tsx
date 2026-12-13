@@ -25,14 +25,14 @@ const PAGE_SIZE = 20
 const MOVEMENT_TYPES = [
   { value: "all", label: "All activity" },
   { value: "RECEIVE", label: "Received stock" },
-  { value: "RESERVE", label: "Stock reserved" },
+  { value: "RESERVE", label: "Stock reserved for an order" },
   { value: "RELEASE", label: "Reservation released" },
-  { value: "CONSUME", label: "Stock consumed" },
+  { value: "CONSUME", label: "Stock used" },
   { value: "WASTE", label: "Waste recorded" },
-  { value: "ADJUSTMENT_INCREASE", label: "Stock corrected up" },
-  { value: "ADJUSTMENT_DECREASE", label: "Stock corrected down" },
-  { value: "COUNT_RECONCILIATION_INCREASE", label: "Count corrected up" },
-  { value: "COUNT_RECONCILIATION_DECREASE", label: "Count corrected down" },
+  { value: "ADJUSTMENT_INCREASE", label: "Stock count increased" },
+  { value: "ADJUSTMENT_DECREASE", label: "Stock count decreased" },
+  { value: "COUNT_RECONCILIATION_INCREASE", label: "Stock count increased after a count" },
+  { value: "COUNT_RECONCILIATION_DECREASE", label: "Stock count decreased after a count" },
 ] as const
 
 type ItemFilter = Pick<InventoryItem, "inventoryItemId" | "name" | "trackingUnit">

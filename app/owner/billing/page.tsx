@@ -500,10 +500,9 @@ export default function BillingPage() {
   const currentPlan = plans.find((plan) => plan.slug === currentPlanSlug)
   const currentPlanName = currentPlan?.name || titleCasePlan(currentPlanSlug)
   const currentBillingCycle = commission?.currentBillingCycle || {}
-  const monthlyPrice = Number(currentPlan?.monthlyPrice ?? currentBillingCycle.subscriptionFee ?? 0)
   const offlineCommissionRate = Number(currentPlan?.offlineCommissionRate ?? commission?.offlineCommissionRate ?? 0)
 
-  const billingPeriod = currentBillingCycle.billingPeriod || commission?.billingPeriod || billingInfo?.billingPeriod || {}
+  const billingPeriod = billingInfo?.billingPeriod || commission?.billingPeriod || currentBillingCycle.billingPeriod || {}
   const periodStart = billingPeriod.start || billingInfo?.currentPeriodStart
   const periodEnd = billingPeriod.end || billingInfo?.currentPeriodEnd
   const nextInvoiceDate = billingPeriod.invoiceAt || billingInfo?.nextInvoiceDate || billingInfo?.nextBillingDate
@@ -516,10 +515,10 @@ export default function BillingPage() {
     ? `${daysUntilInvoice} day${daysUntilInvoice === 1 ? "" : "s"} remaining`
     : "Not available"
 
-  const customerPaidFees = Number(currentBillingCycle.customerPaidFees || 0)
-  const businessPaidFees = Number(currentBillingCycle.businessPaidFees || currentBillingCycle.businessOwedCommission || 0)
-  const totalQuickServeFees = Number(currentBillingCycle.totalQuickServeFees || currentBillingCycle.offlineCommissionAmount || 0)
-  const pendingInvoiceAmount = Number(currentBillingCycle.pendingInvoiceAmount ?? (monthlyPrice + totalQuickServeFees))
+  const currentCommissionAmount = Number(offlineCommissions?.currentPeriodAccruedAmountCents || 0) / 100
+  const currentEligibleSales = Number(offlineCommissions?.currentPeriodEligibleSalesCents || 0) / 100
+  const outstandingCommission = Number(offlineCommissions?.outstandingInvoiceAmountCents || 0) / 100
+  const paidCommission = Number(offlineCommissions?.paidAmountCents || 0) / 100
 
   const scheduledPlanSlug = billingInfo?.scheduledDowngradePlan
   const scheduledPlan = plans.find((plan) => plan.slug === scheduledPlanSlug)
@@ -594,10 +593,10 @@ export default function BillingPage() {
         ? "Connect Stripe to view payouts"
         : "Payout data could not be loaded"
 
-  const isBillingOverviewLoading = resourceLoading.billing || resourceLoading.commission || resourceLoading.plans
+  const isBillingOverviewLoading = resourceLoading.billing || resourceLoading.offlineCommissions
   const isSubscriptionLoading = resourceLoading.billing || resourceLoading.commission || resourceLoading.plans
   const isPerformanceLoading = resourceLoading.commission
-  const hasBillingOverviewError = Boolean(resourceErrors.billing || resourceErrors.commission || resourceErrors.plans)
+  const hasBillingOverviewError = Boolean(resourceErrors.billing || resourceErrors.offlineCommissions)
   const hasPerformanceError = Boolean(resourceErrors.commission)
 
   return (
@@ -609,7 +608,7 @@ export default function BillingPage() {
               Payments & Billing
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Manage billing, payouts, and Chillow revenue in one place
+              See what you owe Chillow, manage payouts, and review your business activity
             </p>
           </div>
           <Button
@@ -679,15 +678,15 @@ export default function BillingPage() {
               <div className="mb-6">
                 <h2 className="text-lg font-black text-foreground flex items-center gap-2">
                   <Receipt className="w-5 h-5 text-primary" />
-                  Current Billing Cycle
+                  Current Commission Cycle
                 </h2>
-                <p className="text-xs text-muted-foreground font-medium">Current billing cycle fees only.</p>
+                <p className="text-xs text-muted-foreground font-medium">Commission from confirmed offline transactions in this period.</p>
               </div>
 
               <div className="mb-4 rounded-2xl border border-primary/20 bg-primary/5 p-5">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Pending Invoice</p>
-                <p className="text-3xl font-black text-foreground">{formatCurrency(pendingInvoiceAmount)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Subscription plus business-paid Chillow fees for this billing period.</p>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Accrued commission</p>
+                <p className="text-3xl font-black text-foreground">{formatCurrency(currentCommissionAmount)}</p>
+                <p className="text-xs text-muted-foreground mt-1">The final invoice amount is set when this period closes.</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
@@ -697,13 +696,13 @@ export default function BillingPage() {
                   </p>
                 </div>
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Next Invoice</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Next Collection</p>
                   <p className="text-sm font-black text-foreground">
                     {nextInvoiceLabel}
                   </p>
                 </div>
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Days Until Invoice</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Days Until Collection</p>
                   <p className="text-sm font-black text-foreground">
                     {daysRemainingLabel}
                   </p>
@@ -712,27 +711,27 @@ export default function BillingPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Customer-paid Fees</p>
-                  <p className="text-lg font-black text-foreground">{formatCurrency(customerPaidFees)}</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Eligible Offline Sales</p>
+                  <p className="text-lg font-black text-foreground">{formatCurrency(currentEligibleSales)}</p>
                 </div>
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Business-paid Fees</p>
-                  <p className="text-lg font-black text-foreground">{formatCurrency(businessPaidFees)}</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Commission Accrued</p>
+                  <p className="text-lg font-black text-foreground">{formatCurrency(currentCommissionAmount)}</p>
                 </div>
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Total Chillow Fees</p>
-                  <p className="text-lg font-black text-primary">{formatCurrency(totalQuickServeFees)}</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Outstanding Invoices</p>
+                  <p className="text-lg font-black text-primary">{formatCurrency(outstandingCommission)}</p>
                 </div>
                 <div className="bg-background rounded-xl p-4 border border-border shadow-sm">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Pending Invoice Amount</p>
-                  <p className="text-lg font-black text-foreground">{formatCurrency(pendingInvoiceAmount)}</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Previously Collected</p>
+                  <p className="text-lg font-black text-foreground">{formatCurrency(paidCommission)}</p>
                 </div>
               </div>
 
               <div className="mt-4 flex items-start gap-2 bg-blue-50 dark:bg-blue-950/20 p-3 rounded-lg border border-blue-100 dark:border-blue-900">
                 <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <p className="text-[11px] font-medium text-blue-800 dark:text-blue-400 leading-tight">
-                  Current billing cycle fees only. Revenue totals are shown separately in Performance.
+                  Only offline commission is shown here. Revenue and other payment fees are shown separately in Performance.
                 </p>
               </div>
             </section>
@@ -751,15 +750,15 @@ export default function BillingPage() {
               />
             )}
             {hasBillingOverviewError ? (
-              <BillingSectionError label="Current subscription could not be loaded" onRetry={retryBillingData} />
+              <BillingSectionError label="Current commission plan could not be loaded" onRetry={retryBillingData} />
             ) : isSubscriptionLoading ? (
-              <BillingCardSkeleton label="Loading current subscription" metricCount={3} />
+              <BillingCardSkeleton label="Loading commission plan" metricCount={3} />
             ) : (
             <section className="bg-card rounded-[1.5rem] border border-border shadow-sm p-6 relative overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 relative z-10">
                 <div>
-                  <h2 className="text-lg font-black text-foreground">Current Subscription</h2>
-                  <p className="text-xs text-muted-foreground font-medium">Your Chillow subscription</p>
+                  <h2 className="text-lg font-black text-foreground">Commission Plan</h2>
+                  <p className="text-xs text-muted-foreground font-medium">Your current offline commission rate</p>
                 </div>
 
                 {billingInfo?.billingStatus === 'active' ? (
@@ -790,8 +789,8 @@ export default function BillingPage() {
                     <p className="text-lg font-black text-foreground capitalize">{billingInfo?.billingStatus || "Incomplete"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">Monthly Subscription</p>
-                    <p className="text-lg font-black text-foreground">{formatCurrency(monthlyPrice)} <span className="text-xs font-medium text-muted-foreground">/mo</span></p>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">Billing Model</p>
+                    <p className="text-lg font-black text-foreground">Commission only</p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider mb-1">Offline Commission Rate</p>
@@ -813,7 +812,7 @@ export default function BillingPage() {
                 )}
             </section>
             )}
-            {isPrimaryOwner && <section className="bg-card rounded-[1.5rem] border border-border shadow-sm p-4">
+            {isPrimaryOwner && !billingInfo?.commissionOnly && <section className="bg-card rounded-[1.5rem] border border-border shadow-sm p-4">
               <button
                 type="button"
                 onClick={() => setShowPlanDialog(true)}
@@ -838,13 +837,13 @@ export default function BillingPage() {
                 <Settings className="w-5 h-5 text-primary" />
                 Platform Fee Settings
               </h2>
-              <p className="text-xs text-muted-foreground font-medium">Control how Chillow commission fees are handled at checkout</p>
+              <p className="text-xs text-muted-foreground font-medium">Choose who covers the platform fee on online Chillow payments.</p>
             </div>
           </div>
 
           <div className="space-y-6">
             <div className="p-4 bg-secondary/30 border border-border rounded-xl space-y-4">
-              <p className="text-sm font-bold text-foreground">Who pays the platform fee?</p>
+              <p className="text-sm font-bold text-foreground">Who covers the online platform fee?</p>
               <div className="space-y-2">
                 {[
                   { id: "business_absorbs", label: "We absorb full fee" },
@@ -896,9 +895,9 @@ export default function BillingPage() {
             <div className="flex flex-col md:flex-row items-start md:items-center gap-3 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900 rounded-xl">
               <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5 md:mt-0" />
               <div className="text-xs font-medium text-blue-800 dark:text-blue-400">
-                <p>Fee rate is <span className="font-black">{feeRate}%</span> based on your <span className="capitalize font-bold">{billingInfo?.currentPlan || "basic"}</span> plan.</p>
+                <p>Online platform fee rate: <span className="font-black">{feeRate}%</span>, based on your <span className="capitalize font-bold">{billingInfo?.currentPlan || "basic"}</span> plan.</p>
                 <div className="mt-2 bg-white/50 dark:bg-black/20 p-2 rounded border border-blue-200/50 dark:border-blue-800/50 font-mono text-[11px]">
-                  <strong>Example on a {formatCurrency(50)} order:</strong><br />
+                  <strong>Example on a {formatCurrency(50)} online order:</strong><br />
                   Full Fee: {formatCurrency(50 * feeRate / 100)}<br />
                   {platformFeeMode === "business_absorbs" && "Business pays full fee. Customer sees no fee."}
                   {platformFeeMode === "customer_pays" && "Customer pays full fee at checkout."}
@@ -945,7 +944,7 @@ export default function BillingPage() {
           <div className="p-5 border-b border-border flex items-center justify-between bg-secondary/30">
             <div>
               <h2 className="text-lg font-black text-foreground">Invoice History</h2>
-              <p className="text-xs text-muted-foreground font-medium">Subscription and platform billing records issued to your business.</p>
+              <p className="text-xs text-muted-foreground font-medium">Commission invoices and other billing records issued to your business.</p>
             </div>
           </div>
 
@@ -1195,8 +1194,8 @@ export default function BillingPage() {
                 <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-xl flex items-start gap-3">
                   <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-bold text-red-900 dark:text-red-400">Offline Payments Disabled</p>
-                    <p className="text-xs text-red-700 dark:text-red-500 mt-1">Offline payments are disabled because your billing payment failed. Please update your payment method.</p>
+                    <p className="text-sm font-bold text-red-900 dark:text-red-400">{billingInfo?.offlineServiceRestricted ? "Offline Payments Disabled" : "Commission Payment Overdue"}</p>
+                    <p className="text-xs text-red-700 dark:text-red-500 mt-1">{billingInfo?.offlineServiceRestricted ? "New offline payments are restricted until outstanding commission is settled." : "Your commission payment failed. Please update your payment method before the overdue grace period ends."}</p>
                   </div>
                 </div>
               )}
@@ -1211,7 +1210,7 @@ export default function BillingPage() {
                 </div>
               )}
 
-              {billingInfo?.billingStatus === 'active' && billingInfo?.paymentMethodLast4 ? (
+              {billingInfo?.paymentMethodLast4 ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3 p-4 bg-secondary/30 border border-border rounded-xl">
                     <div className="flex min-w-0 items-center gap-4">
@@ -1378,14 +1377,14 @@ export default function BillingPage() {
         onSuccess={() => { fetchBillingData(); refreshSetupProgress(); }}
       />
 
-      <ManagePlanModal
+      {!billingInfo?.commissionOnly && <ManagePlanModal
         open={showPlanDialog}
         onOpenChange={setShowPlanDialog}
         onSuccess={fetchBillingData}
         prefetchedPlans={plans}
         prefetchedCurrentPlan={billingInfo?.currentPlan}
         prefetchedScheduledDowngradePlan={billingInfo?.scheduledDowngradePlan}
-      />
+      />}
 
       {/* Remove Card Confirmation Modal */}
       <AlertDialog open={showRemoveConfirm} onOpenChange={setShowRemoveConfirm}>

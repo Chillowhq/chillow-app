@@ -20,7 +20,7 @@ const [
   readFile(new URL("./components/cart-bar.tsx", import.meta.url), "utf8"),
 ])
 
-test("mobile QR navigation provides the five approved routes and active states", () => {
+test("mobile QR navigation provides enabled routes and active states", () => {
   assert.match(customerLayout, /<GuestBottomNavigation>\{children\}<\/GuestBottomNavigation>/)
   assert.match(customerLayout, /<GuestLanguageProvider>/)
   assert.match(bottomNavigation, /label: t\("navigation\.menu"\), href: `\$\{basePath\}\/menu`/)
@@ -28,6 +28,9 @@ test("mobile QR navigation provides the five approved routes and active states",
   assert.match(bottomNavigation, /label: t\("navigation\.basket"\), href: `\$\{basePath\}\/order`/)
   assert.match(bottomNavigation, /label: t\("navigation\.orders"\), href: `\$\{basePath\}\/orders`/)
   assert.match(bottomNavigation, /label: t\("navigation\.help"\), href: `\$\{basePath\}\/waitstaff-request`/)
+  assert.match(bottomNavigation, /id: "help", label: t\("navigation\.help"\)/)
+  assert.doesNotMatch(bottomNavigation, /callWaiterEnabled/)
+  assert.match(bottomNavigation, /repeat\(\$\{tabs\.length\}, minmax\(0, 1fr\)\)/)
   assert.match(bottomNavigation, /aria-current=\{isActive \? "page" : undefined\}/)
   assert.match(bottomNavigation, /itemCount > 0/)
   assert.match(bottomNavigation, /md:hidden/)

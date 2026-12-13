@@ -22,7 +22,7 @@ test("inventory overview uses the canonical owner summary and stock-attention li
   assert.match(source, /stockStatus: "low_stock"/)
   assert.match(source, /stockStatus: "out_of_stock"/)
   assert.match(source, /buildInventoryHref/)
-  assert.match(source, /Availability already accounts for reserved stock/)
+  assert.match(source, /Available stock shows what's left after setting aside items for existing orders/)
 })
 
 test("items catalog keeps filtering and cursor pagination on the backend", async () => {

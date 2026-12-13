@@ -353,7 +353,11 @@ export function WaiterOrderCard({ order, onMarkServed, onMarkPaid, onCancelOrder
                     <div className="mb-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900 rounded-lg p-3">
                         <div className="flex items-center gap-2 mb-3 text-red-700 dark:text-red-400">
                             <AlertCircle className="w-4 h-4" />
-                            <span className="text-xs font-black uppercase tracking-wider">Kitchen Alerts</span>
+                            <span className="text-xs font-black uppercase tracking-wider">
+                                {order.allergies?.includes("Other allergy")
+                                    ? "ALLERGY ALERT — Other allergy declared"
+                                    : "Kitchen Alerts"}
+                            </span>
                         </div>
 
                         {order.allergies && order.allergies.length > 0 && (
@@ -362,7 +366,7 @@ export function WaiterOrderCard({ order, onMarkServed, onMarkPaid, onCancelOrder
                                 <div className="flex flex-wrap gap-1.5">
                                     {order.allergies.map((allergy, idx) => (
                                         <span key={idx} className="inline-block px-2 py-0.5 bg-red-600 text-white text-[10px] font-bold rounded shadow-sm">
-                                            NO {allergy.toUpperCase()}
+                                            {allergy === "Other allergy" ? "OTHER ALLERGY DECLARED" : `NO ${allergy.toUpperCase()}`}
                                         </span>
                                     ))}
                                 </div>
@@ -371,7 +375,9 @@ export function WaiterOrderCard({ order, onMarkServed, onMarkPaid, onCancelOrder
 
                         {order.notes && (
                             <div className="mt-2 bg-white/60 dark:bg-black/20 border-2 border-red-200/60 dark:border-red-900/60 rounded-lg p-2.5">
-                                <p className="text-[10px] font-extrabold text-red-600 dark:text-red-400 uppercase mb-1 tracking-wide">Special Requests</p>
+                                <p className="text-[10px] font-extrabold text-red-600 dark:text-red-400 uppercase mb-1 tracking-wide">
+                                    {order.allergies?.includes("Other allergy") ? "Customer notes" : "Special Requests"}
+                                </p>
                                 <p className="text-sm font-black text-red-950 dark:text-red-50 italic leading-snug">"{order.notes}"</p>
                             </div>
                         )}

@@ -24,6 +24,7 @@ export type OfflineCommissionBatch = {
   status: string
   amountCents: number
   stripeInvoiceId: string | null
+  holdReason: string | null
   failed: boolean
 }
 
@@ -31,9 +32,11 @@ export type OfflineCommissionBilling = {
   currency: string
   currentPeriod: string | null
   currentPeriodAccruedAmountCents: number | null
+  currentPeriodEligibleSalesCents: number | null
   accruedAmountCents: number
   invoicedAmountCents: number
   paidAmountCents: number
+  outstandingInvoiceAmountCents: number
   failedAmountCents: number
   adjustmentAmountCents: number
   collectionState: string
@@ -74,6 +77,7 @@ function statusPresentation(status: string) {
   const labels: Record<string, string> = {
     pending: "Accrued",
     invoiced: "Invoiced",
+    settled: "Paid",
     paid: "Paid",
     failed: "Confirmed payment failure",
     held: "Held for reconciliation",
@@ -82,6 +86,7 @@ function statusPresentation(status: string) {
   const classes: Record<string, string> = {
     pending: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
     invoiced: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
+    settled: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
     paid: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
     failed: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
     held: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
@@ -149,7 +154,7 @@ export default function OfflineCommissionsSection({
               <Receipt className="h-5 w-5 text-primary" />
               Offline Commissions
             </h2>
-            <p className="mt-1 text-xs font-medium text-muted-foreground">Backend-recorded commissions for offline restaurant orders and hotel reservations.</p>
+            <p className="mt-1 text-xs font-medium text-muted-foreground">Commission recorded from confirmed offline restaurant orders and hotel reservations.</p>
           </div>
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Billing currency: {currency}</p>
         </div>
@@ -182,7 +187,7 @@ export default function OfflineCommissionsSection({
       <section className="overflow-hidden rounded-[1.5rem] border border-border bg-card shadow-sm">
         <div className="border-b border-border bg-secondary/30 p-5">
           <h2 className="text-lg font-black text-foreground">Commission Activity</h2>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">Eligible payment and commission amounts are supplied by Chillow and are not recalculated here.</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">These amounts come from Chillow&apos;s confirmed payment records and are not recalculated on this page.</p>
           {activityError && (
             <div className="mt-4 flex flex-col gap-3 rounded-xl border border-destructive/30 bg-background p-3 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
               <p className="font-medium text-muted-foreground">Could not load the selected activity page. Previously displayed activity remains visible.</p>
@@ -256,7 +261,7 @@ export default function OfflineCommissionsSection({
             <table className="w-full text-left text-sm">
               <thead className="bg-muted/50 text-[10px] font-black uppercase tracking-wider text-muted-foreground"><tr><th className="px-6 py-4">Invoice reference</th><th className="px-6 py-4">Billing period</th><th className="px-6 py-4 text-right">Amount</th><th className="px-6 py-4">Currency</th><th className="px-6 py-4 text-right">Status</th></tr></thead>
               <tbody className="divide-y divide-border/50">
-                {data.batches.map((batch) => <tr key={batch.id} className="hover:bg-muted/20"><td className="px-6 py-4 font-bold text-foreground">{batch.stripeInvoiceId || batch.id}</td><td className="px-6 py-4 text-muted-foreground">{formatPeriod(batch.billingPeriod)}</td><td className="px-6 py-4 text-right font-bold text-foreground">{amount(batch.amountCents, batch.currency)}</td><td className="px-6 py-4 font-bold text-muted-foreground">{String(batch.currency || currency).toUpperCase()}</td><td className="px-6 py-4 text-right"><StatusBadge status={batch.status} /></td></tr>)}
+                {data.batches.map((batch) => <tr key={batch.id} className="hover:bg-muted/20"><td className="px-6 py-4 font-bold text-foreground">{batch.stripeInvoiceId || batch.id}</td><td className="px-6 py-4 text-muted-foreground">{formatPeriod(batch.billingPeriod)}</td><td className="px-6 py-4 text-right font-bold text-foreground">{amount(batch.amountCents, batch.currency)}</td><td className="px-6 py-4 font-bold text-muted-foreground">{String(batch.currency || currency).toUpperCase()}</td><td className="px-6 py-4 text-right"><StatusBadge status={batch.status} />{batch.holdReason && <p className="mt-1 text-[10px] text-muted-foreground">Reconciliation needed: {batch.holdReason.replaceAll("_", " ")}</p>}</td></tr>)}
               </tbody>
             </table>
           </div>

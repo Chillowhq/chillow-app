@@ -44,7 +44,7 @@ describe("ReceiptModal", () => {
     await user.clear(email)
     await user.click(screen.getByRole("button", { name: "I want a receipt" }))
 
-    const error = await screen.findByText("Please enter a valid email address.")
+    const error = await screen.findByText("Enter a valid email address.")
     expect(email.getAttribute("aria-invalid")).toBe("true")
     expect(email.getAttribute("aria-describedby")).toBe("receipt-email-error")
     expect(error.id).toBe("receipt-email-error")
@@ -113,7 +113,7 @@ describe("ReceiptModal", () => {
     await user.click(screen.getByRole("button", { name: "I want a receipt" }))
 
     const alert = await screen.findByRole("alert")
-    expect(alert.textContent).toContain("Receipt delivery failed.")
+    expect(alert.textContent).toContain("Failed to change receipt. Please try again.")
     expect(email.value).toBe("guest@example.com")
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true)
   })

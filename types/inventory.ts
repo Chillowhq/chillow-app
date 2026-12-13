@@ -201,15 +201,22 @@ export type InventoryRecipeMenuCandidate = {
   _id?: string
   id?: string
   name: string
+  imageUrl?: string | null
   category?: string | null
   type?: string
   trackStock?: boolean
   stockQuantity?: number | null
+  lowStockThreshold?: number | null
   inventory?: {
-    trackingState: "untracked" | "legacy" | "canonical_simple" | "canonical_recipe"
+    trackingState: "untracked" | "canonical_simple" | "canonical_recipe"
     mode: "simple" | "recipe" | null
     mappingStatus: "active" | "disabled" | "orphaned" | null
+    inventoryItemId?: string | null
+    onHandQuantity?: number | null
+    reservedQuantity?: number | null
     availableQuantity?: number | null
+    lowStockThreshold?: number | null
+    isLowStock?: boolean | null
     unit?: InventoryTrackingUnit | null
     ingredientTracking?: {
       configured: boolean

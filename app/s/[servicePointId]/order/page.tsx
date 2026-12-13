@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter, useParams, useSearchParams } from "next/navigation"
+import Image from "next/image"
 import { ArrowLeft, Trash2, Plus, Minus } from "lucide-react"
 import { useCartStore } from "@/store/cart-store"
-import AllergySelector from "@/components/allergy-selector"
+import AllergySelector, { OTHER_ALLERGY_OPTION } from "@/components/allergy-selector"
 import OrderTypeSelector from "@/components/order-type-selector"
 import TipSelector, { type TipState } from "@/components/tip-selector"
 import { apiClient } from "@/lib/axios-config"
@@ -17,6 +18,7 @@ import {
 } from "@/lib/guest-session"
 import { toast } from "sonner"
 import { getBusinessId } from "@/lib/business-info"
+import { getTableMenuUrl } from "@/lib/customer-routes"
 import { useGuestMenu } from "@/components/providers/guest-menu-provider"
 import { usePublicBusinessConfig } from "@/components/providers/guest-public-config-provider"
 import { getMenuImageSrc, setFallbackMenuImage } from "@/lib/menu-image"
@@ -113,6 +115,12 @@ export default function TableOrderPage() {
       return
     }
 
+    if (allergies.includes(OTHER_ALLERGY_OPTION) && !specialNotes.trim()) {
+      setError(t("orderOptions.otherAllergyRequired"))
+      setLoadingAction(null)
+      return
+    }
+
     try {
       const sessionId = ensureSessionId()
       const st = getTableToken(servicePointId)
@@ -131,12 +139,13 @@ export default function TableOrderPage() {
       }
 
       const cartItems = items.map((item) => ({
+        menuItemId: item.id,
         itemName: item.name,
         quantity: item.quantity,
         price: item.price,          // used by paymentController for Stripe line items
         orderCategory: item.orderCategory,
-        notes: specialNotes || "",
-        allergies: allergies || [],
+        notes: specialNotes.trim(),
+        allergies,
         image: item.image || "",
       }))
 
@@ -265,6 +274,15 @@ export default function TableOrderPage() {
     }
   }
 
+  const handleContinueToMenu = () => {
+    const businessId = restaurant?.businessId || getBusinessId()
+    if (!servicePointId || !businessId) {
+      router.push("/scan")
+      return
+    }
+    router.push(getTableMenuUrl(servicePointId, businessId))
+  }
+
 
   if (isLegacyWaiterUrl || !isHydrated || isFetchingData) {
     return <OrderSummarySkeleton />
@@ -294,7 +312,7 @@ export default function TableOrderPage() {
             <h3 className="text-lg font-semibold text-foreground mb-2">{t("basket.emptyTitle")}</h3>
             <p className="text-muted-foreground mb-6">{t("basket.emptyDescription")}</p>
             <button
-              onClick={() => router.back()}
+              onClick={handleContinueToMenu}
               className="px-6 py-2 bg-[var(--brand-primary,var(--color-primary))] text-white rounded-lg font-medium hover:opacity-90 transition-opacity duration-200"
             >
               {t("basket.continueOrder")}
@@ -435,20 +453,34 @@ export default function TableOrderPage() {
                   return (
                     <>
                       {showOnline && (
-                        <button
-                          onClick={() => handlePlaceOrder("online")}
-                          disabled={loadingAction !== null}
-                          className="w-full bg-[var(--brand-primary,var(--color-primary))] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl py-4 px-4 font-semibold transition-all duration-200 active:scale-95 flex items-center justify-center gap-2"
-                        >
-                          {loadingAction === "online" ? (
-                            <>
-                              <div className="animate-spin w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full"></div>
-                              {t("checkout.redirecting")}
-                            </>
-                          ) : (
-                            t("checkout.payWithCard")
-                          )}
-                        </button>
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                            <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
+                              {t("checkout.paySecurelyUsing")}
+                            </span>
+                            <div className="ml-auto flex shrink-0 items-center gap-2" role="group" aria-label="Accepted payment methods">
+                              <Image src="/payment-methods/visa.svg" alt="Visa" width={36} height={12} className="h-3 w-9 object-contain" />
+                              <Image src="/payment-methods/mastercard.svg" alt="Mastercard" width={22} height={14} className="h-3.5 w-[22px] object-contain" />
+                              <Image src="/payment-methods/apple-pay.svg" alt="Apple Pay" width={36} height={23} className="h-[23px] w-9 object-contain" />
+                              <Image src="/payment-methods/google-pay.svg" alt="Google Pay" width={48} height={33} className="h-[33px] w-12 object-contain" />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handlePlaceOrder("online")}
+                            disabled={loadingAction !== null}
+                            className="w-full bg-[var(--brand-primary,var(--color-primary))] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl py-4 px-4 font-semibold transition-all duration-200 active:scale-95 flex items-center justify-center gap-2"
+                          >
+                            {loadingAction === "online" ? (
+                              <>
+                                <div className="animate-spin w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full"></div>
+                                {t("checkout.redirecting")}
+                              </>
+                            ) : (
+                              <span className="text-center">{t("checkout.continueToSecurePayment")}</span>
+                            )}
+                          </button>
+                        </div>
                       )}
 
                       {showOfflineSetting && (

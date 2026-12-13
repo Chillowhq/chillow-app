@@ -31,8 +31,8 @@ const movementLabels: Record<string, string> = {
   ADJUSTMENT_DECREASE: "Stock corrected down",
   COUNT_RECONCILIATION_INCREASE: "Count corrected up",
   COUNT_RECONCILIATION_DECREASE: "Count corrected down",
-  LEGACY_ORDER_DEDUCTION: "Legacy stock deduction",
-  LEGACY_ORDER_RESTORE: "Legacy stock restored",
+  LEGACY_ORDER_DEDUCTION: "Order deduction",
+  LEGACY_ORDER_RESTORE: "Order stock restored",
 }
 
 const movementTone: Record<string, string> = {

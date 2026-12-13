@@ -73,7 +73,7 @@ export default function GuestBottomNavigation({ children }: GuestBottomNavigatio
             bottom: "max(0.5rem, env(safe-area-inset-bottom))",
           }}
         >
-          <div className="mx-auto grid max-w-lg grid-cols-5">
+          <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
             {tabs.map((tab) => {
               const Icon = tab.icon
               const isActive = tab.id === activeTab

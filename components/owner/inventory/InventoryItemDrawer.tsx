@@ -37,6 +37,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Input } from "@/components/ui/input"
 import type {
   InventoryDomain,
   InventoryItem,
@@ -61,6 +62,10 @@ type InventoryItemDrawerProps = {
   canAdjust: boolean
   canViewRecipes: boolean
   domainOptions?: Array<{ value: InventoryDomain; label: string }>
+  contextTitle?: string
+  contextDescription?: string
+  hideLifecycleActions?: boolean
+  menuLinkedStockSettings?: boolean
   onOpenChange: (open: boolean) => void
   onItemChanged: (item: InventoryItem) => void
   onItemDeleted: (inventoryItemId: string) => void
@@ -77,8 +82,8 @@ const movementLabels: Record<string, string> = {
   ADJUSTMENT_DECREASE: "Adjusted down",
   COUNT_RECONCILIATION_INCREASE: "Count adjusted up",
   COUNT_RECONCILIATION_DECREASE: "Count adjusted down",
-  LEGACY_ORDER_DEDUCTION: "Legacy stock deduction",
-  LEGACY_ORDER_RESTORE: "Legacy stock restore",
+  LEGACY_ORDER_DEDUCTION: "Order deduction",
+  LEGACY_ORDER_RESTORE: "Order stock restored",
 }
 
 function formatMovementTime(value: string | null) {
@@ -106,6 +111,10 @@ export function InventoryItemDrawer({
   canAdjust,
   canViewRecipes,
   domainOptions,
+  contextTitle,
+  contextDescription,
+  hideLifecycleActions = false,
+  menuLinkedStockSettings = false,
   onOpenChange,
   onItemChanged,
   onItemDeleted,
@@ -125,6 +134,10 @@ export function InventoryItemDrawer({
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [lifecycleSaving, setLifecycleSaving] = useState(false)
   const [lifecycleError, setLifecycleError] = useState<string | null>(null)
+  const [editingStockSettings, setEditingStockSettings] = useState(false)
+  const [lowStockThresholdInput, setLowStockThresholdInput] = useState("")
+  const [stockSettingsSaving, setStockSettingsSaving] = useState(false)
+  const [stockSettingsError, setStockSettingsError] = useState<string | null>(null)
 
   const loadItem = useCallback(async (signal?: AbortSignal) => {
     if (!itemId) return
@@ -191,6 +204,12 @@ export function InventoryItemDrawer({
     return () => controller.abort()
   }, [itemId, loadItem, open])
 
+  useEffect(() => {
+    if (open) return
+    setEditingStockSettings(false)
+    setStockSettingsError(null)
+  }, [open])
+
   const handleItemSaved = (savedItem: InventoryItem) => {
     setItem(savedItem)
     onItemChanged(savedItem)
@@ -202,6 +221,49 @@ export function InventoryItemDrawer({
       (movement) => movement.movementId !== result.movement.movementId,
     )].slice(0, 8))
     onItemChanged(result.item)
+  }
+
+  const beginStockSettingsEdit = () => {
+    if (!item) return
+    setLowStockThresholdInput(String(item.lowStockThreshold))
+    setStockSettingsError(null)
+    setEditingStockSettings(true)
+  }
+
+  const cancelStockSettingsEdit = () => {
+    setEditingStockSettings(false)
+    setStockSettingsError(null)
+  }
+
+  const saveStockSettings = async () => {
+    if (!item) return
+    const normalizedThreshold = lowStockThresholdInput.trim()
+    if (!/^\d+$/.test(normalizedThreshold)) {
+      setStockSettingsError("Low-stock alert must be a whole number in the item's measurement unit.")
+      return
+    }
+    const lowStockThreshold = Number(normalizedThreshold)
+    if (!Number.isSafeInteger(lowStockThreshold)) {
+      setStockSettingsError("Low-stock alert is too large.")
+      return
+    }
+
+    setStockSettingsSaving(true)
+    setStockSettingsError(null)
+    try {
+      const response = await apiClient.patch<{ item: InventoryItem }>(
+        `/owner/inventory/items/${encodeURIComponent(item.inventoryItemId)}`,
+        { lowStockThreshold },
+      )
+      setItem(response.data.item)
+      onItemChanged(response.data.item)
+      setEditingStockSettings(false)
+      toast.success("Low-stock alert updated")
+    } catch (requestError) {
+      setStockSettingsError(getInventoryApiError(requestError, "Low-stock alert could not be updated"))
+    } finally {
+      setStockSettingsSaving(false)
+    }
   }
 
   const setItemActive = async (isActive: boolean) => {
@@ -255,10 +317,10 @@ export function InventoryItemDrawer({
           <SheetHeader className="sticky top-0 z-10 border-b bg-background px-5 py-4 pr-12">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <SheetTitle className="truncate">{item?.name || "Inventory item"}</SheetTitle>
-                <SheetDescription>{item ? item.category || "Uncategorised" : "Stock details and recent activity"}</SheetDescription>
+                <SheetTitle className="truncate">{contextTitle || item?.name || "Inventory item"}</SheetTitle>
+                <SheetDescription>{contextDescription || (item ? item.category || "Uncategorised" : "Stock details and recent activity")}</SheetDescription>
               </div>
-              {canManage && item && !item.isDeleted ? (
+              {canManage && item && !item.isDeleted && !menuLinkedStockSettings ? (
                 <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
                   <Pencil className="size-4" aria-hidden="true" />
                   Edit item
@@ -327,37 +389,89 @@ export function InventoryItemDrawer({
                 </section>
               ) : null}
 
-              <Card className="gap-4 py-5 shadow-none">
-                <CardHeader className="px-5">
-                  <CardTitle className="text-base">Item configuration</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-4 px-5 text-sm sm:grid-cols-2">
-                  {domainOptions && domainOptions.length > 1 ? (
+              {menuLinkedStockSettings ? (
+                <Card className="gap-4 py-5 shadow-none">
+                  <CardHeader className="flex-row items-start justify-between gap-3 px-5">
                     <div>
-                      <p className="text-xs text-muted-foreground">Domain</p>
-                      <p className="mt-1 font-medium">{getInventoryDomainLabel(item.domain)}</p>
+                      <CardTitle className="text-base">Stock settings</CardTitle>
+                      <p className="mt-1 text-xs text-muted-foreground">Only the inventory alert is managed here. Menu details and costs stay in their established workspaces.</p>
                     </div>
-                  ) : null}
-                  <div>
-                    <p className="text-xs text-muted-foreground">Tracking unit</p>
-                    <p className="mt-1 font-medium">{item.trackingUnit}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Low-stock threshold</p>
-                    <p className="mt-1 font-medium">{formatInventoryQuantity(item.lowStockThreshold, item.trackingUnit)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Unit cost</p>
-                    <p className="mt-1 font-medium">
-                      {item.unitCostMinor !== null && item.costCurrency
-                        ? `${formatMinorCurrency(item.unitCostMinor, item.costCurrency)} per ${item.trackingUnit}`
-                        : "Not set"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+                    {canManage && !item.isDeleted && !editingStockSettings ? (
+                      <Button type="button" variant="outline" size="sm" onClick={beginStockSettingsEdit}>
+                        <Pencil className="size-4" aria-hidden="true" />
+                        Edit
+                      </Button>
+                    ) : null}
+                  </CardHeader>
+                  <CardContent className="grid gap-4 px-5 text-sm sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Measurement unit</p>
+                      <p className="mt-1 font-medium">{item.trackingUnit}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Set by the inventory record and read-only in this menu-linked view.</p>
+                    </div>
+                    <div>
+                      <label htmlFor="menu-linked-low-stock-threshold" className="text-xs text-muted-foreground">Low-stock alert</label>
+                      {editingStockSettings ? (
+                        <Input
+                          id="menu-linked-low-stock-threshold"
+                          className="mt-1"
+                          type="number"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          value={lowStockThresholdInput}
+                          onChange={(event) => setLowStockThresholdInput(event.target.value)}
+                          disabled={stockSettingsSaving}
+                        />
+                      ) : <p className="mt-1 font-medium">{formatInventoryQuantity(item.lowStockThreshold, item.trackingUnit)}</p>}
+                    </div>
+                    {editingStockSettings ? (
+                      <div className="sm:col-span-2">
+                        {stockSettingsError ? <p className="mb-3 text-sm text-destructive" role="alert">{stockSettingsError}</p> : null}
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button type="button" variant="outline" onClick={cancelStockSettingsEdit} disabled={stockSettingsSaving}>Cancel</Button>
+                          <Button type="button" onClick={() => void saveStockSettings()} disabled={stockSettingsSaving}>
+                            {stockSettingsSaving ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : null}
+                            Save settings
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="gap-4 py-5 shadow-none">
+                  <CardHeader className="px-5">
+                    <CardTitle className="text-base">Item configuration</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-4 px-5 text-sm sm:grid-cols-2">
+                    {domainOptions && domainOptions.length > 1 ? (
+                      <div>
+                        <p className="text-xs text-muted-foreground">Domain</p>
+                        <p className="mt-1 font-medium">{getInventoryDomainLabel(item.domain)}</p>
+                      </div>
+                    ) : null}
+                    <div>
+                      <p className="text-xs text-muted-foreground">Tracking unit</p>
+                      <p className="mt-1 font-medium">{item.trackingUnit}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Low-stock threshold</p>
+                      <p className="mt-1 font-medium">{formatInventoryQuantity(item.lowStockThreshold, item.trackingUnit)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Unit cost</p>
+                      <p className="mt-1 font-medium">
+                        {item.unitCostMinor !== null && item.costCurrency
+                          ? `${formatMinorCurrency(item.unitCostMinor, item.costCurrency)} per ${item.trackingUnit}`
+                          : "Not set"}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
-              {canManage && !item.isDeleted ? (
+              {canManage && !item.isDeleted && !hideLifecycleActions && !menuLinkedStockSettings ? (
                 <section aria-labelledby="inventory-lifecycle-heading" className="rounded-lg border p-4">
                   <h3 id="inventory-lifecycle-heading" className="font-semibold">Item lifecycle</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -483,17 +597,19 @@ export function InventoryItemDrawer({
 
       {item ? (
         <>
-          <InventoryItemFormDialog
-            open={editOpen}
-            mode="edit"
-            item={item}
-            defaultCurrency={defaultCurrency}
-            trackingUnitLocked={trackingUnitLocked}
-            domainOptions={domainOptions}
-            onOpenChange={setEditOpen}
-            onSaved={handleItemSaved}
-            onViewExisting={onViewItem}
-          />
+          {!menuLinkedStockSettings ? (
+            <InventoryItemFormDialog
+              open={editOpen}
+              mode="edit"
+              item={item}
+              defaultCurrency={defaultCurrency}
+              trackingUnitLocked={trackingUnitLocked}
+              domainOptions={domainOptions}
+              onOpenChange={setEditOpen}
+              onSaved={handleItemSaved}
+              onViewExisting={onViewItem}
+            />
+          ) : null}
           {movementAction ? (
             <InventoryMovementDialog
               open
