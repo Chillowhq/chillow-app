@@ -34,6 +34,7 @@ test("recipe builder reuses canonical menu, inventory and recipe APIs", async ()
 
   assert.match(source, /apiClient\.get<InventoryRecipeMenuCandidate\[]>\("\/menu-items"/)
   assert.match(source, /apiClient\.get<InventoryItemsResponse>\("\/owner\/inventory\/items"/)
+  assert.match(source, /params:\s*\{\s*active: "all",\s*domain: "food_service",\s*stockStatus: "all",\s*view: "ingredients",\s*cursor,\s*limit: INVENTORY_PAGE_SIZE,/)
   assert.match(source, /apiClient\.get<InventoryRecipeResponse>/)
   assert.match(source, /apiClient\.put<InventoryRecipeResponse>/)
   assert.match(source, /isAddingToSimpleStock/)

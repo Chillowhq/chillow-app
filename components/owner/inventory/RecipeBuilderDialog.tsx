@@ -84,6 +84,7 @@ async function loadAllInventoryItems() {
         active: "all",
         domain: "food_service",
         stockStatus: "all",
+        view: "ingredients",
         cursor,
         limit: INVENTORY_PAGE_SIZE,
       },
