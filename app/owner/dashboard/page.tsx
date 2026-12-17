@@ -20,11 +20,12 @@ import {
   Zap,
   ChevronRight,
   Package,
-  MonitorPlay,
 } from "lucide-react"
 import {
   Area,
   AreaChart,
+  Line,
+  LineChart,
   ResponsiveContainer,
   XAxis,
   YAxis,
@@ -40,6 +41,13 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { useSetupProgress } from "@/contexts/SetupProgressContext"
 import { useEventSource } from "@/hooks/use-event-source"
 import { HotelDashboard } from "@/components/owner/dashboard/HotelDashboard"
+import {
+  DashboardActivityTimeline,
+  DashboardConnectionStatus,
+  DashboardMetricCard,
+  DashboardSectionHeading,
+  type DashboardActivityEvent,
+} from "@/components/owner/dashboard/DashboardPrimitives"
 import type { HotelDashboardPayload } from "@/types/owner-dashboard"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -104,8 +112,22 @@ interface DashboardPayload {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-function greeting() {
-  const h = new Date().getHours()
+function businessDateFormatter(
+  timezone: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+) {
+  try {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: timezone })
+  } catch {
+    return new Intl.DateTimeFormat("en-US", options)
+  }
+}
+
+function greeting(timezone?: string) {
+  const hour = businessDateFormatter(timezone, { hour: "numeric", hourCycle: "h23" })
+    .formatToParts(new Date())
+    .find((part) => part.type === "hour")?.value
+  const h = Number(hour ?? new Date().getHours())
   if (h < 12) return "Good Morning"
   if (h < 17) return "Good Afternoon"
   return "Good Evening"
@@ -119,8 +141,48 @@ function relativeTime(iso: string) {
   return new Date(iso).toLocaleDateString()
 }
 
-function todayLabel() {
-  return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+function todayLabel(timezone?: string) {
+  return businessDateFormatter(timezone, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date())
+}
+
+function businessDayKey(value: string | Date, timezone?: string) {
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  const parts = businessDateFormatter(timezone, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date)
+  const part = (type: "year" | "month" | "day") => parts.find((item) => item.type === type)?.value
+  const year = part("year")
+  const month = part("month")
+  const day = part("day")
+  return year && month && day ? `${year}-${month}-${day}` : null
+}
+
+function millisecondsUntilNextBusinessDay(timezone?: string) {
+  const now = new Date()
+  const currentDay = businessDayKey(now, timezone)
+  if (!currentDay) return 60 * 60 * 1000
+
+  let lower = now.getTime()
+  let upper = lower + (36 * 60 * 60 * 1000)
+  while (businessDayKey(new Date(upper), timezone) === currentDay) {
+    upper += 6 * 60 * 60 * 1000
+  }
+
+  while (upper - lower > 1000) {
+    const midpoint = Math.floor((lower + upper) / 2)
+    if (businessDayKey(new Date(midpoint), timezone) === currentDay) lower = midpoint
+    else upper = midpoint
+  }
+
+  return Math.max(1000, upper - now.getTime() + 1000)
 }
 
 const SEVERITY_CONFIG = {
@@ -130,17 +192,21 @@ const SEVERITY_CONFIG = {
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
-function KpiCard({ label, value, sub, icon: Icon, color }: { label: string; value: string; sub?: string; icon: React.ElementType; color: string }) {
+function RevenueSparkline({ points }: { points: HourlyPoint[] }) {
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex flex-col gap-3 h-full">
-      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${color}`}>
-        <Icon className="w-5 h-5" />
-      </div>
-      <div className="mt-auto">
-        <p className="text-2xl font-black text-foreground leading-none">{value}</p>
-        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{label}</p>
-      </div>
-      {sub && <p className="text-xs font-medium text-muted-foreground/70">{sub}</p>}
+    <div className="h-9 w-full" role="img" aria-label="Revenue distribution across the business day">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points}>
+          <Line
+            type="monotone"
+            dataKey="revenue"
+            stroke="var(--primary)"
+            strokeWidth={2}
+            dot={false}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
     </div>
   )
 }
@@ -164,7 +230,7 @@ function HealthBadge({ status, label }: { status: "green" | "yellow" | "red" | "
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function OwnerCommandCenter() {
   const { user } = useAuthGuard()
-  const { currency, capabilities } = useBusinessSettings()
+  const { currency, capabilities, term, timezone } = useBusinessSettings()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -180,6 +246,7 @@ export default function OwnerCommandCenter() {
   const [dismissingSetup, setDismissingSetup] = useState(false)
   const [loading, setLoading] = useState(true)
   const [pageError, setPageError] = useState<string | null>(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const visibleActionItems = (data?.actionItems || []).filter((item) => (
     !item.href.startsWith("/owner/billing")
     || hasManagementArea(user, MANAGEMENT_ACCESS_AREAS.PAYMENTS_AND_BILLING)
@@ -197,7 +264,10 @@ export default function OwnerCommandCenter() {
       const dashRes = await apiClient.get<DashboardPayload>("/owner/dashboard", {
         params: isHybridDashboard ? { dashboard: selectedDashboard } : undefined,
       })
-      if (fetchGeneration === fetchGenerationRef.current) setData(dashRes.data)
+      if (fetchGeneration === fetchGenerationRef.current) {
+        setData(dashRes.data)
+        setLastSyncedAt(new Date().toISOString())
+      }
     } catch (err) {
       console.error("[Dashboard fetch error]", err)
       if (fetchGeneration === fetchGenerationRef.current) {
@@ -220,6 +290,7 @@ export default function OwnerCommandCenter() {
   useEffect(() => {
     setData(null)
     setPageError(null)
+    setLastSyncedAt(null)
     if (user?.businessId) void fetchData(false)
   }, [user?.businessId, selectedDashboard, fetchData])
 
@@ -265,13 +336,31 @@ export default function OwnerCommandCenter() {
     reservation_checked_in: handleOperationalSseEvent,
     housekeeping_changed: handleOperationalSseEvent,
     service_points_changed: handleOperationalSseEvent,
+    feedback_created: handleOperationalSseEvent,
   }), [handleOperationalSseEvent])
 
-  useEventSource(sseUrl, sseHandlers, {
+  const { connectionState } = useEventSource(sseUrl, sseHandlers, {
     onReconnect: () => {
       triggerDebouncedRefresh()
     }
   })
+
+  useEffect(() => {
+    if (!user?.businessId) return
+
+    let rolloverTimer: ReturnType<typeof setTimeout> | null = null
+    const scheduleRolloverRefresh = () => {
+      rolloverTimer = setTimeout(() => {
+        void fetchData(true)
+        scheduleRolloverRefresh()
+      }, millisecondsUntilNextBusinessDay(timezone))
+    }
+
+    scheduleRolloverRefresh()
+    return () => {
+      if (rolloverTimer) clearTimeout(rolloverTimer)
+    }
+  }, [fetchData, timezone, user?.businessId])
 
 
 
@@ -290,6 +379,7 @@ export default function OwnerCommandCenter() {
   }
 
   const userName = user?.name || "there"
+  const businessName = user?.displayName || "your business"
   const dashboardTabs = isHybridDashboard ? (
     <nav className="border-t border-border px-4 sm:px-6" aria-label="Dashboard workspace">
       <div className="mx-auto flex max-w-7xl gap-1" role="tablist" aria-label="Dashboard views">
@@ -320,7 +410,7 @@ export default function OwnerCommandCenter() {
         className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6"
         title="Dashboard"
         titleClassName="text-xl tracking-normal"
-        description={todayLabel()}
+        description={todayLabel(timezone)}
         descriptionClassName="mt-0 text-xs"
         action={<button onClick={() => void fetchData(false)} disabled={loading} className="p-2 border border-border rounded-lg transition-colors hover:bg-secondary disabled:opacity-40" title="Refresh" aria-label="Refresh Dashboard"><RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /></button>}
       />
@@ -337,7 +427,7 @@ export default function OwnerCommandCenter() {
             className="px-6 py-4 flex items-center justify-between gap-4"
             title="Dashboard"
             titleClassName="text-xl tracking-normal"
-            description={todayLabel()}
+            description={todayLabel(timezone)}
             descriptionClassName="mt-0 text-xs"
             action={
               <button disabled className="p-2 border border-border rounded-lg opacity-40 hover:bg-transparent" aria-label="Refresh Dashboard">
@@ -387,7 +477,10 @@ export default function OwnerCommandCenter() {
       <HotelDashboard
         data={data as unknown as HotelDashboardPayload}
         userName={userName}
+        businessName={businessName}
         loading={loading}
+        connectionState={connectionState}
+        lastUpdatedAt={lastSyncedAt}
         onRefresh={() => void fetchData(false)}
         setupProgress={setupProgress}
         setupCollapsed={setupCollapsed}
@@ -408,6 +501,25 @@ export default function OwnerCommandCenter() {
   const paymentsStatus: "green" | "yellow" | "red" = health?.onlinePayments === "active" ? "green" : "red"
   const billingStatus: "green" | "yellow" | "red" =
     health?.billing === "active" ? "green" : health?.billing === "past_due" ? "red" : "yellow"
+  const canViewOrders = hasManagementPermission(user, MANAGER_PERMISSIONS.ORDERS_VIEW)
+  const canViewFeedback = hasManagementPermission(user, MANAGER_PERMISSIONS.FEEDBACK_VIEW)
+  const canViewServicePoints = hasManagementPermission(user, MANAGER_PERMISSIONS.SERVICE_POINTS_VIEW)
+  const currentBusinessDay = businessDayKey(new Date(), timezone)
+  const activityEvents = ((data?.activityFeed ?? []) as DashboardActivityEvent[])
+    .filter((event) => currentBusinessDay !== null && businessDayKey(event.time, timezone) === currentBusinessDay)
+    .sort((left, right) => new Date(right.time).getTime() - new Date(left.time).getTime())
+  const activeServicePoints = data?.sessionOverview?.tables ?? []
+  const hasHourlyRevenue = (data?.hourlyRevenue ?? []).some((point) => point.revenue > 0)
+  const liveContext = snap?.activeOrders
+    ? `${snap.activeOrders} active order${snap.activeOrders === 1 ? "" : "s"} need monitoring.`
+    : visibleActionItems.length
+      ? `${visibleActionItems.length} item${visibleActionItems.length === 1 ? "" : "s"} need attention.`
+      : "Operations are up to date right now."
+  const getActivityHref = (event: DashboardActivityEvent) => {
+    if (event.type === "feedback" && canViewFeedback) return "/owner/feedback"
+    if ((event.type === "order" || event.type === "payment") && canViewOrders) return "/owner/orders"
+    return undefined
+  }
 
 
   return (
@@ -416,10 +528,10 @@ export default function OwnerCommandCenter() {
       {/* ── Sticky Header ────────────────────────────────────────────── */}
       <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b border-border">
         <PageHeader
-          className="px-6 py-4 flex items-center justify-between gap-4"
+          className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6"
           title="Dashboard"
           titleClassName="text-xl tracking-normal"
-          description={todayLabel()}
+          description={todayLabel(timezone)}
           descriptionClassName="mt-0 text-xs"
           action={
             <button
@@ -435,15 +547,15 @@ export default function OwnerCommandCenter() {
         />
       </header>
 
-      <div className="px-6 py-6 space-y-8 max-w-7xl mx-auto">
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
 
         {/* 1. Welcome Header */}
-        <div className="bg-gradient-to-r from-[#EA601A]/10 via-card to-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold text-muted-foreground">{greeting()} 👋</p>
-              <h2 className="text-2xl font-black text-foreground mt-0.5">{userName}</h2>
-              <p className="text-sm text-muted-foreground mt-1">{todayLabel()}</p>
+        <section className="overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-primary/10 via-card to-card p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-muted-foreground">{greeting(timezone)} 👋</p>
+              <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">{businessName}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Welcome back, {userName}. {liveContext}</p>
             </div>
             {snap && snap.activeOrders > 0 && (
               <div className="shrink-0 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl px-4 py-3 text-center">
@@ -452,7 +564,7 @@ export default function OwnerCommandCenter() {
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         {/* 2. Guided Setup (Visible only if incomplete) */}
         {setupProgress && !setupProgress.dismissed && (
@@ -465,34 +577,43 @@ export default function OwnerCommandCenter() {
           />
         )}
 
-        {/* 3. Today's Snapshot */}
         <section>
-          <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Today's Snapshot</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard
-              label="Orders Today"
+          <DashboardSectionHeading
+            eyebrow="Business performance"
+            title="Today at a glance"
+            description="Verified business activity for the current operational day."
+            className="mb-4"
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <DashboardMetricCard
+              label="Orders today"
               value={String(snap?.todayOrders ?? 0)}
-              sub={snap?.activeOrders ? `${snap.activeOrders} active now` : undefined}
+              detail={snap?.activeOrders ? `${snap.activeOrders} active now` : "No active orders"}
               icon={ShoppingBag}
-              color="bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400"
+              tone="bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
             />
-            <KpiCard
-              label="Revenue Today"
+            <DashboardMetricCard
+              label="Revenue today"
               value={formatPrice(snap?.todayRevenue ?? 0, fp)}
+              detail="Paid orders, excluding tips"
               icon={DollarSign}
-              color="bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400"
-            />
-            <KpiCard
-              label="Service Points Served"
+              tone="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+            >
+              {hasHourlyRevenue ? <RevenueSparkline points={data?.hourlyRevenue ?? []} /> : null}
+            </DashboardMetricCard>
+            <DashboardMetricCard
+              label={`${term.plural} served`}
               value={String(snap?.tablesServed ?? 0)}
+              detail="Completed orders"
               icon={UtensilsCrossed}
-              color="bg-purple-100 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400"
+              tone="bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"
             />
-            <KpiCard
-              label="Menu Items"
+            <DashboardMetricCard
+              label="Menu items"
               value={String(snap?.totalMenuItems ?? 0)}
+              detail="Current menu catalogue"
               icon={Package}
-              color="bg-orange-100 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400"
+              tone="bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300"
             />
           </div>
         </section>
@@ -501,11 +622,12 @@ export default function OwnerCommandCenter() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
           {/* Needs Attention */}
-          <section className="bg-card border border-border rounded-2xl p-6 shadow-sm flex flex-col">
-            <div className="mb-4">
-              <h2 className="text-sm font-black text-foreground">Needs Attention</h2>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Operational items requiring immediate action.</p>
-            </div>
+          <section className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <DashboardSectionHeading
+              title="Needs attention"
+              description="Operational items that need action now."
+              className="mb-5"
+            />
             
             <div className="flex-1 flex flex-col gap-4">
               {!visibleActionItems.length && !((data?.reconciliationCount ?? 0) > 0) ? (
@@ -520,7 +642,7 @@ export default function OwnerCommandCenter() {
                     const cfg = SEVERITY_CONFIG[item.severity as keyof typeof SEVERITY_CONFIG]
                     const Icon = cfg.icon
                     return (
-                      <Link key={i} href={item.href} className={`flex items-start gap-3 p-3 rounded-xl border ${cfg.bg} ${cfg.border} hover:opacity-80 transition-opacity group outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-${cfg.iconColor.split('-')[1]}-500`}>
+                      <Link key={i} href={item.href} className={`group flex items-start gap-3 rounded-xl border p-3 outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${cfg.bg} ${cfg.border}`}>
                         <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${cfg.iconColor}`} />
                         <p className={`text-xs font-medium flex-1 ${cfg.text}`}>{item.message}</p>
                         <ChevronRight className={`w-3.5 h-3.5 mt-0.5 shrink-0 opacity-60 group-hover:opacity-100 ${cfg.text}`} />
@@ -550,48 +672,59 @@ export default function OwnerCommandCenter() {
             </div>
           </section>
 
-          {/* Live Session Overview */}
-          <section className="lg:col-span-2 bg-card border border-border rounded-2xl p-6 shadow-sm overflow-hidden relative flex flex-col">
-            <div className="absolute top-0 right-0 p-6 pointer-events-none opacity-5">
-              <MonitorPlay className="w-40 h-40" />
-            </div>
-
-            <div className="relative z-10 flex-1 flex flex-col">
-              <div className="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-black text-foreground">Live Operations</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">Real-time breakdown of active devices</p>
-                </div>
+          <section className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-2 sm:p-6">
+            <DashboardSectionHeading
+              title="Live operations"
+              description="Current guest-session activity across your service points."
+              action={
                 <button
                   onClick={() => fetchData(false)}
                   disabled={loading}
-                  className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-secondary text-xs font-bold text-muted-foreground transition-colors disabled:opacity-40 flex items-center gap-1.5 w-fit outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-                  aria-label="Refresh Live Operations"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-bold text-muted-foreground outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-40"
+                  aria-label="Refresh live operations"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
                   Refresh
                 </button>
+              }
+            />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-border/70 bg-secondary/40 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Active guest devices</p>
+                <p className="mt-2 text-3xl font-black tracking-tight text-primary">{data?.sessionOverview?.activeSessionsNow ?? 0}</p>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                <div className="bg-secondary/30 p-4 rounded-xl border border-border/50">
-                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wide">Active Customers Now</p>
-                  <p className="text-3xl font-black mt-2 text-primary">{data?.sessionOverview?.activeSessionsNow ?? 0}</p>
-                </div>
-                <div className="bg-card border border-border p-4 rounded-xl shadow-sm">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Active Service Points</p>
-                  <p className="text-3xl font-black mt-2 text-primary">{data?.sessionOverview?.activeTablesNow ?? 0}</p>
-                </div>
+              <div className="rounded-xl border border-border/70 bg-card p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Active {term.lowerPlural}</p>
+                <p className="mt-2 text-3xl font-black tracking-tight text-foreground">{data?.sessionOverview?.activeTablesNow ?? 0}</p>
               </div>
-
-
+            </div>
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Guest presence</p>
+                {canViewServicePoints ? <Link href="/owner/service-points" className="text-xs font-bold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Manage {term.lowerPlural}</Link> : null}
+              </div>
+              {activeServicePoints.length ? (
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Service points with active guest devices">
+                  {activeServicePoints.slice(0, 4).map((servicePoint) => (
+                    <li key={servicePoint.servicePointLabel} className="flex min-w-0 items-center justify-between gap-3 rounded-lg bg-secondary/30 px-3 py-2.5">
+                      <span className="truncate text-sm font-bold text-foreground">{servicePoint.label || servicePoint.servicePointLabel}</span>
+                      <span className="shrink-0 text-xs font-semibold text-muted-foreground">{servicePoint.activeDevices} device{servicePoint.activeDevices === 1 ? "" : "s"}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-3 text-sm text-muted-foreground">No active guest sessions right now.</p>}
             </div>
           </section>
         </div>
 
         {/* 6. Quick Actions */}
         <section>
-          <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Quick Actions</h2>
+          <DashboardSectionHeading
+            eyebrow="Take action"
+            title="Quick actions"
+            description="Open the operational workspace you need next."
+            className="mb-4"
+          />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
               { href: "/owner/menu", icon: UtensilsCrossed, label: "Menu", color: "text-orange-500", bg: "bg-orange-50 dark:bg-orange-950/20", permission: MANAGER_PERMISSIONS.MENU_VIEW, area: MANAGEMENT_ACCESS_AREAS.MENU },
@@ -619,98 +752,85 @@ export default function OwnerCommandCenter() {
           </div>
         </section>
 
-        {/* 7. Revenue Chart + Activity Feed Row */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-          {/* Hourly Revenue Chart */}
-          <section className="lg:col-span-2 bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-sm font-black text-foreground">Revenue Today</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Hourly breakdown</p>
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-2 sm:p-6">
+            <DashboardSectionHeading
+              title="Revenue today"
+              description="Hourly paid-order revenue, excluding tips."
+              action={<p className="text-lg font-black tracking-tight text-foreground">{formatPrice(snap?.todayRevenue ?? 0, fp)}</p>}
+            />
+            {hasHourlyRevenue ? (
+              <div className="mt-5 h-52" role="img" aria-label="Hourly paid-order revenue for the current operational day">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={data?.hourlyRevenue ?? []}>
+                    <defs>
+                      <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
+                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis
+                      dataKey="hour"
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      interval={2}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      tickFormatter={(value) => value > 0 ? formatPrice(value, fp).split(".")[0] : ""}
+                      tickLine={false}
+                      axisLine={false}
+                      width={58}
+                    />
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload?.length) return null
+                        return (
+                          <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-lg">
+                            <p className="font-semibold text-foreground">{label}</p>
+                            <p className="mt-1 text-muted-foreground">Revenue: <span className="font-bold text-primary">{formatPrice(Number(payload[0]?.value ?? 0), fp)}</span></p>
+                          </div>
+                        )
+                      }}
+                    />
+                    <Area type="monotone" dataKey="revenue" stroke="var(--primary)" strokeWidth={2.25} fill="url(#revGrad)" />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-              <p className="text-lg font-black text-foreground">{formatPrice(snap?.todayRevenue ?? 0, fp)}</p>
-            </div>
-            <div className="h-[180px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data?.hourlyRevenue ?? []}>
-                  <defs>
-                    <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#EA601A" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#EA601A" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="hour"
-                    tick={{ fontSize: 10, fill: "#6b7280" }}
-                    interval={2}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 10, fill: "#6b7280" }}
-                    tickFormatter={v => v > 0 ? formatPrice(v, fp).split(".")[0] : ""}
-                    tickLine={false}
-                    axisLine={false}
-                    width={50}
-                  />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (!active || !payload?.length) return null
-                      return (
-                        <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg text-xs">
-                          <p className="font-semibold text-foreground">{label}</p>
-                          <p className="text-muted-foreground">Revenue: <span className="font-bold text-[#EA601A]">{formatPrice(Number(payload[0]?.value ?? 0), fp)}</span></p>
-                        </div>
-                      )
-                    }}
-                  />
-                  <Area type="monotone" dataKey="revenue" stroke="#EA601A" strokeWidth={2} fill="url(#revGrad)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            ) : <div className="flex min-h-52 items-center justify-center rounded-xl border border-dashed border-border bg-secondary/20 px-5 text-center text-sm text-muted-foreground">Paid revenue will appear here as orders are completed.</div>}
           </section>
 
-          {/* Recent Activity Feed */}
-          <section className="bg-card border border-border rounded-2xl p-6 shadow-sm flex flex-col">
-            <h2 className="text-sm font-black text-foreground mb-4">Recent Activity</h2>
-            {!data?.activityFeed?.length ? (
-              <div className="flex flex-col items-center justify-center py-8 gap-2 text-center my-auto">
-                <Zap className="w-6 h-6 text-muted-foreground/40" />
-                <p className="text-xs text-muted-foreground">No activity today yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-3 overflow-y-auto max-h-[200px] pr-1">
-                {data?.activityFeed?.map((event, i) => (
-                  <div key={i} className="flex items-start gap-2.5">
-                    <span className="text-base leading-none mt-0.5">{event.icon}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-foreground truncate">{event.message}</p>
-                      {event.sub && <p className="text-[10px] text-muted-foreground truncate">{event.sub}</p>}
-                    </div>
-                    <span className="text-[10px] text-muted-foreground shrink-0 mt-0.5">{relativeTime(event.time)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <DashboardSectionHeading
+              title="Live Activity"
+              description="Real-time updates from your business."
+              action={<DashboardConnectionStatus state={connectionState} />}
+              className="mb-4"
+            />
+            <DashboardActivityTimeline
+              events={activityEvents}
+              emptyTitle="No live activity yet today"
+              emptyDescription="New orders, payments, and guest feedback will appear here as they happen."
+              getHref={getActivityHref}
+              relativeTime={relativeTime}
+              scrollable
+            />
           </section>
         </div>
 
-        {/* 8. Recent Feedback + Business Health */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Recent Feedback Preview */}
-          <section className="lg:col-span-2 bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h2 className="text-sm font-black text-foreground">Recent Feedback</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Latest customer reviews</p>
-              </div>
-              {hasManagementPermission(user, MANAGER_PERMISSIONS.FEEDBACK_VIEW) && (
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-2 sm:p-6">
+            <DashboardSectionHeading
+              title="Recent feedback"
+              description="The latest guest feedback received by your business."
+              action={canViewFeedback ? (
                 <Link href="/owner/feedback" className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm">
                   View All <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-              )}
-            </div>
+              ) : null}
+              className="mb-5"
+            />
             {!data?.feedbackPreview?.length ? (
               <div className="flex flex-col items-center justify-center py-8 gap-2">
                 <MessageSquare className="w-7 h-7 text-muted-foreground/30" />
@@ -720,13 +840,13 @@ export default function OwnerCommandCenter() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {data.feedbackPreview.slice(0, 2).map((fb) => (
-                  <div key={String(fb.id)} className="p-4 rounded-xl border border-border/60 bg-secondary/10 space-y-2">
+                  <div key={String(fb.id)} className="space-y-2 rounded-xl border border-border/60 bg-secondary/10 p-4">
                     <div className="flex items-center gap-1">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star key={i} className={`w-3.5 h-3.5 ${i < fb.rating ? "fill-yellow-400 text-yellow-400" : "fill-muted text-muted"}`} />
                       ))}
                     </div>
-                    <p className="text-xs text-foreground leading-relaxed line-clamp-2">
+                    <p className="text-xs leading-relaxed text-foreground">
                       {fb.comment || <span className="italic text-muted-foreground">No comment provided.</span>}
                     </p>
                     <p className="text-[10px] text-muted-foreground">{relativeTime(fb.createdAt)}</p>
@@ -736,9 +856,12 @@ export default function OwnerCommandCenter() {
             )}
           </section>
 
-          {/* Business Health */}
-          <section className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="text-sm font-black text-foreground mb-4">Business Health</h2>
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+            <DashboardSectionHeading
+              title="Business health"
+              description="Payment, billing, and staff readiness."
+              className="mb-4"
+            />
             <div className="space-y-3">
               <div className="flex items-center justify-between py-2.5 border-b border-border/50">
                 <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">
@@ -771,7 +894,7 @@ export default function OwnerCommandCenter() {
           </section>
         </div>
 
-      </div>
+      </main>
     </div>
   )
 }

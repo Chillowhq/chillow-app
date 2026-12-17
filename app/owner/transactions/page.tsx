@@ -10,7 +10,6 @@ import {
 import {
   AlertCircle,
   BedDouble,
-  Calendar,
   CheckCircle2,
   ChevronRight,
   Copy,
@@ -27,12 +26,11 @@ import {
 import { toast } from "sonner"
 
 import ReceiptModal from "@/components/receipt-modal"
-import { Button } from "@/components/ui/button"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+  DateRangeSelector,
+  STANDARD_DATE_RANGE_OPTIONS,
+} from "@/components/shared/DateRangeSelector"
+import { Button } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -91,14 +89,6 @@ const EMPTY_PAGINATION: TransactionPagination = {
   hasPreviousPage: false,
   limit: 25,
   totalCount: 0,
-}
-
-const RANGE_LABELS: Record<TransactionTimeRange, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  "7days": "Last 7 Days",
-  thisMonth: "This Month",
-  custom: "Custom",
 }
 
 function shortTransactionReference(transaction: OwnerTransaction) {
@@ -622,8 +612,6 @@ export default function TransactionsPage() {
 
   const [range, setRange] = useState<TransactionTimeRange>("today")
   const [customRange, setCustomRange] = useState({ from: "", to: "" })
-  const [tempCustomRange, setTempCustomRange] = useState({ from: "", to: "" })
-  const [showCustomPicker, setShowCustomPicker] = useState(false)
 
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -646,6 +634,7 @@ export default function TransactionsPage() {
     useState<BusinessTransactionSettings | null>(null)
   const [servicePoints, setServicePoints] = useState<ServicePoint[]>([])
   const lastTransactionTrigger = useRef<HTMLElement | null>(null)
+  const transactionRequestSequenceRef = useRef(0)
 
   const enabledModules = capabilities?.visibleModules || modules
   const isHotel =
@@ -711,6 +700,7 @@ export default function TransactionsPage() {
       if (!user?.businessId) return
       if (range === "custom" && (!customRange.from || !customRange.to)) return
 
+      const requestSequence = ++transactionRequestSequenceRef.current
       setIsLoading(true)
       setError(null)
 
@@ -745,15 +735,19 @@ export default function TransactionsPage() {
           pagination: TransactionPagination
         }>(`/owner/transactions?${queryParams.toString()}`)
 
+        if (requestSequence !== transactionRequestSequenceRef.current) return
         setTransactions(response.data.transactions || [])
         setSummary(response.data.summary || EMPTY_SUMMARY)
         setPagination(response.data.pagination || EMPTY_PAGINATION)
         setCurrentPage(options?.pageNumber || 1)
       } catch (requestError) {
+        if (requestSequence !== transactionRequestSequenceRef.current) return
         console.error("Failed to fetch transactions:", requestError)
         setError("Financial activity could not be loaded. Please try again.")
       } finally {
-        setIsLoading(false)
+        if (requestSequence === transactionRequestSequenceRef.current) {
+          setIsLoading(false)
+        }
       }
     },
     [
@@ -843,17 +837,6 @@ export default function TransactionsPage() {
     }
   }
 
-  const applyCustomRange = () => {
-    if (!tempCustomRange.from || !tempCustomRange.to) return
-    if (tempCustomRange.from > tempCustomRange.to) {
-      toast.error("The start date must be before the end date.")
-      return
-    }
-    setCustomRange(tempCustomRange)
-    setRange("custom")
-    setShowCustomPicker(false)
-  }
-
   const channelTotal = summary.onlinePayments + summary.offlinePayments
   const onlinePercentage = channelTotal
     ? Math.round((summary.onlinePayments / channelTotal) * 100)
@@ -871,92 +854,28 @@ export default function TransactionsPage() {
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
+            <h1 className="cds-page-title">
               Transactions
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="cds-page-description mt-1 text-muted-foreground">
               Track payments and financial activity across your business.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1">
-            {(["today", "yesterday", "7days", "thisMonth"] as const).map(
-              (period) => (
-                <button
-                  key={period}
-                  type="button"
-                  onClick={() => {
-                    setRange(period)
-                    setShowCustomPicker(false)
-                  }}
-                  aria-pressed={range === period}
-                  className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm ${
-                    range === period
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  }`}
-                >
-                  {RANGE_LABELS[period]}
-                </button>
-              ),
-            )}
-            <Popover open={showCustomPicker} onOpenChange={setShowCustomPicker}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-pressed={range === "custom"}
-                  className={`flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm ${
-                    range === "custom"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  }`}
-                >
-                  <Calendar className="h-4 w-4" />
-                  Custom
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-4">
-                <h2 className="font-black">Custom date range</h2>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5 text-sm font-bold">
-                    From
-                    <input
-                      type="date"
-                      value={tempCustomRange.from}
-                      onChange={(event) =>
-                        setTempCustomRange((current) => ({
-                          ...current,
-                          from: event.target.value,
-                        }))
-                      }
-                      className="h-10 rounded-lg border border-input bg-background px-3 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                  </label>
-                  <label className="grid gap-1.5 text-sm font-bold">
-                    To
-                    <input
-                      type="date"
-                      value={tempCustomRange.to}
-                      onChange={(event) =>
-                        setTempCustomRange((current) => ({
-                          ...current,
-                          to: event.target.value,
-                        }))
-                      }
-                      className="h-10 rounded-lg border border-input bg-background px-3 font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                  </label>
-                </div>
-                <Button
-                  className="mt-4 w-full"
-                  disabled={!tempCustomRange.from || !tempCustomRange.to}
-                  onClick={applyCustomRange}
-                >
-                  Apply range
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </div>
+          <DateRangeSelector
+            value={range}
+            customRange={customRange}
+            options={STANDARD_DATE_RANGE_OPTIONS}
+            customValue="custom"
+            onValueChange={setRange}
+            onCustomRangeApply={(nextRange) => {
+              setCustomRange(nextRange)
+              setRange("custom")
+            }}
+            idPrefix="transactions"
+            ariaLabel="Transaction date range"
+            className="w-full lg:w-auto"
+          />
         </div>
       </header>
 
@@ -1148,7 +1067,7 @@ export default function TransactionsPage() {
               <div className="border-b border-border p-4">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h2 id="transaction-ledger-heading" className="text-lg font-black">
+                    <h2 id="transaction-ledger-heading" className="cds-section-heading">
                       Transaction ledger
                     </h2>
                     <p className="text-sm text-muted-foreground">
@@ -1235,7 +1154,7 @@ export default function TransactionsPage() {
 
               <div className="hidden lg:block">
                 <table className="w-full table-fixed text-left text-sm">
-                  <thead className="bg-secondary/50 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  <thead className="bg-secondary/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="w-[25%] px-5 py-3">Transaction</th>
                       <th className="w-[20%] px-5 py-3">Service Point</th>
@@ -1270,7 +1189,7 @@ export default function TransactionsPage() {
                           className="cursor-pointer outline-none transition-colors hover:bg-secondary/40 focus-visible:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-selected:bg-primary/5"
                         >
                           <td className="px-5 py-4">
-                            <div className="font-black">{shortTransactionReference(transaction)}</div>
+                            <div className="font-semibold">{shortTransactionReference(transaction)}</div>
                             <div className="mt-1 truncate text-xs text-muted-foreground">
                               {formatDateTime(transaction.createdAt, summaryTimezone)}
                             </div>
@@ -1278,7 +1197,7 @@ export default function TransactionsPage() {
                           <td className="truncate px-5 py-4 font-medium text-muted-foreground">
                             {transaction.servicePointLabel || "Not assigned"}
                           </td>
-                          <td className="px-5 py-4 text-base font-black">
+                          <td className="cds-tabular px-5 py-4 text-sm font-semibold">
                             {formatPrice(transactionDisplayAmount(transaction), transaction.currency || summaryCurrency)}
                           </td>
                           <td className="px-5 py-4">
@@ -1306,7 +1225,7 @@ export default function TransactionsPage() {
                       <tr>
                         <td colSpan={5} className="px-6 py-14 text-center">
                           <ReceiptText className="mx-auto h-9 w-9 text-muted-foreground" />
-                          <p className="mt-3 font-black">
+                          <p className="cds-card-heading mt-3">
                             {hasActiveFilters
                               ? "No transactions match these filters."
                               : "No transactions in this period."}
@@ -1339,12 +1258,12 @@ export default function TransactionsPage() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-black">{shortTransactionReference(transaction)}</p>
+                          <p className="font-semibold">{shortTransactionReference(transaction)}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {formatDateTime(transaction.createdAt, summaryTimezone)}
                           </p>
                         </div>
-                        <p className="shrink-0 text-lg font-black">
+                        <p className="cds-tabular shrink-0 text-base font-semibold">
                           {formatPrice(transactionDisplayAmount(transaction), transaction.currency || summaryCurrency)}
                         </p>
                       </div>
@@ -1378,7 +1297,7 @@ export default function TransactionsPage() {
                 ) : (
                   <div className="px-6 py-14 text-center">
                     <ReceiptText className="mx-auto h-9 w-9 text-muted-foreground" />
-                    <p className="mt-3 font-black">
+                    <p className="cds-card-heading mt-3">
                       {hasActiveFilters
                         ? "No transactions match these filters."
                         : "No transactions in this period."}

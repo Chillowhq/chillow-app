@@ -263,7 +263,7 @@ function generateStaffId(role: StaffRole) {
 
 function RoleBadge({ role }: { role: StaffRole }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-[#DED9FF] bg-[#F4F1FF] px-2.5 py-1 text-[11px] font-bold text-[#5744C7]">
+    <span className="inline-flex items-center rounded-full border border-info/30 bg-info/10 px-2.5 py-1 text-xs font-semibold text-info">
       {ROLE_LABELS[role]}
     </span>
   )
@@ -308,8 +308,8 @@ function AccountBadge({ status }: { status: StaffMember["accountStatus"] }) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold",
         status === "active" && "border-emerald-200 bg-emerald-50 text-emerald-700",
-        status === "pending" && "border-amber-200 bg-amber-50 text-amber-700",
-        status === "disabled" && "border-red-200 bg-red-50 text-red-700",
+        status === "pending" && "border-warning/30 bg-warning/10 text-warning-foreground",
+        status === "disabled" && "border-destructive/30 bg-destructive/10 text-destructive",
       )}
     >
       <span
@@ -317,8 +317,8 @@ function AccountBadge({ status }: { status: StaffMember["accountStatus"] }) {
         className={cn(
           "h-1.5 w-1.5 rounded-full",
           status === "active" && "bg-emerald-500",
-          status === "pending" && "bg-amber-500",
-          status === "disabled" && "bg-red-500",
+          status === "pending" && "bg-warning",
+          status === "disabled" && "bg-destructive",
         )}
       />
       {ACCOUNT_LABELS[status]}
@@ -331,7 +331,7 @@ function StaffAvatar({ name, className }: { name: string; className?: string }) 
     <span
       aria-hidden="true"
       className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EAF1FF] text-xs font-black text-[#00225B]",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-info/10 text-xs font-semibold text-info",
         className,
       )}
     >
@@ -367,14 +367,14 @@ function ManagerPermissionsEditor({
       </div>
       {MANAGER_PERMISSION_GROUPS.map((group) => (
         <fieldset key={group.label} className="space-y-2.5">
-          <legend className="text-[11px] font-black uppercase tracking-[0.12em] text-[#00225B]">
+          <legend className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-foreground">
             {group.label}
           </legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {group.permissions.map((permission) => (
               <label
                 key={permission.key}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-[#FE6006]/40 hover:bg-[#FFF7F2] focus-within:ring-2 focus-within:ring-[#FE6006]/30"
+                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5 focus-within:ring-2 focus-within:ring-primary/30"
               >
                 <input
                   type="checkbox"
@@ -407,7 +407,7 @@ function ManagerPermissionsEditor({
                     </span>
                   </span>
                 </label>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-[#FE6006]/40 hover:bg-[#FFF7F2] focus-within:ring-2 focus-within:ring-[#FE6006]/30">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5 focus-within:ring-2 focus-within:ring-primary/30">
                   <input
                     type="checkbox"
                     checked={reconciliationAllowed}
@@ -450,12 +450,12 @@ function WaitstaffPermissionsEditor({
         </p>
       </div>
       <fieldset className="space-y-2.5">
-        <legend className="text-[11px] font-black uppercase tracking-[0.12em] text-[#00225B]">
+        <legend className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-foreground">
           Orders
         </legend>
         <label className={cn(
           "flex min-h-11 items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors",
-          reconciliationAllowed ? "cursor-not-allowed opacity-75" : "cursor-pointer hover:border-[#FE6006]/40 hover:bg-[#FFF7F2] focus-within:ring-2 focus-within:ring-[#FE6006]/30",
+              reconciliationAllowed ? "cursor-not-allowed opacity-75" : "cursor-pointer hover:border-primary/40 hover:bg-primary/5 focus-within:ring-2 focus-within:ring-primary/30",
         )}>
           <input
             type="checkbox"
@@ -473,7 +473,7 @@ function WaitstaffPermissionsEditor({
             </span>
           </span>
         </label>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-[#FE6006]/40 hover:bg-[#FFF7F2] focus-within:ring-2 focus-within:ring-[#FE6006]/30">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5 focus-within:ring-2 focus-within:ring-primary/30">
           <input
             type="checkbox"
             checked={reconciliationAllowed}
@@ -603,12 +603,12 @@ function StaffDetailsSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto bg-[#FCFBFA]">
+        <div className="flex-1 overflow-y-auto bg-background">
           <div className="border-b border-border bg-card px-5 py-6">
             <div className="flex items-start gap-3.5">
               <StaffAvatar name={member.name} className="h-12 w-12 text-sm" />
               <div className="min-w-0 flex-1">
-                <h2 className="truncate text-lg font-black text-[#00225B]">{member.name}</h2>
+                <h2 className="cds-card-heading truncate text-foreground">{member.name}</h2>
                 <div className="mt-1.5">
                   <RoleBadge role={role} />
                 </div>
@@ -621,7 +621,7 @@ function StaffDetailsSheet({
 
           <div className="space-y-6 px-5 py-6">
             <section aria-labelledby="staff-contact-title">
-              <h3 id="staff-contact-title" className="mb-3 text-sm font-bold text-[#00225B]">
+              <h3 id="staff-contact-title" className="cds-card-heading mb-3 text-foreground">
                 Contact
               </h3>
               <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
@@ -635,7 +635,7 @@ function StaffDetailsSheet({
 
             <section aria-labelledby="staff-role-title">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 id="staff-role-title" className="text-sm font-bold text-[#00225B]">
+                <h3 id="staff-role-title" className="cds-card-heading text-foreground">
                   Role &amp; Permissions
                 </h3>
                 {canEditPermissions && (
@@ -665,7 +665,7 @@ function StaffDetailsSheet({
               <section aria-labelledby="staff-reconciliation-title">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
-                    <h3 id="staff-reconciliation-title" className="text-sm font-bold text-[#00225B]">
+                    <h3 id="staff-reconciliation-title" className="cds-card-heading text-foreground">
                       Past Order Access
                     </h3>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -692,7 +692,7 @@ function StaffDetailsSheet({
             )}
 
             <section aria-labelledby="staff-account-title">
-              <h3 id="staff-account-title" className="mb-3 text-sm font-bold text-[#00225B]">
+              <h3 id="staff-account-title" className="cds-card-heading mb-3 text-foreground">
                 Account
               </h3>
               <div className="rounded-xl border border-border bg-card p-4">
@@ -714,7 +714,7 @@ function StaffDetailsSheet({
             </section>
 
             <section aria-labelledby="staff-id-title">
-              <h3 id="staff-id-title" className="mb-3 text-sm font-bold text-[#00225B]">
+              <h3 id="staff-id-title" className="cds-card-heading mb-3 text-foreground">
                 Staff ID
               </h3>
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
@@ -743,7 +743,7 @@ function StaffDetailsSheet({
 
             {(canEditPermissions || canManageStaff) && (
               <section aria-labelledby="staff-actions-title">
-                <h3 id="staff-actions-title" className="mb-3 text-sm font-bold text-[#00225B]">
+                <h3 id="staff-actions-title" className="cds-card-heading mb-3 text-foreground">
                   Actions
                 </h3>
                 <div className="space-y-2">
@@ -1198,21 +1198,21 @@ export default function StaffManagementPage() {
   )
 
   return (
-    <div className="min-h-full bg-[#FCFBFA] pb-16">
+    <div className="min-h-full bg-background pb-16">
       <span className="sr-only" aria-live="polite" aria-atomic="true">{copyAnnouncement}</span>
 
       <header className="border-b border-border bg-background/95 backdrop-blur-sm">
         <PageHeader
           className="flex items-start justify-between gap-4 px-4 py-5 sm:px-6 [&>div:first-of-type]:min-w-0"
           title="Staff Management"
-          titleClassName="text-[#00225B]"
+          titleClassName=""
           description="Manage your team, roles and access"
           descriptionClassName="mt-1"
           action={
             canManageStaff ? (
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
-                <Button className="shrink-0 gap-2 rounded-lg bg-[#FE6006] text-white shadow-sm hover:bg-[#E85605]">
+                <Button className="shrink-0 gap-2 rounded-lg">
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Add Staff</span>
                   <span className="sm:hidden">Add</span>
@@ -1223,7 +1223,7 @@ export default function StaffManagementPage() {
                 {dialogStep === "select-role" ? (
                   <>
                     <DialogHeader className="shrink-0 border-b border-border px-6 py-5 pr-12">
-                      <DialogTitle className="text-xl font-black text-[#00225B]">Add New Staff Member</DialogTitle>
+                      <DialogTitle className="cds-section-heading">Add New Staff Member</DialogTitle>
                       <DialogDescription>Select the staff member&apos;s operational role to continue.</DialogDescription>
                     </DialogHeader>
                     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
@@ -1234,13 +1234,13 @@ export default function StaffManagementPage() {
                               type="button"
                               key={role}
                               onClick={() => handleRoleSelect(role)}
-                              className="group flex min-h-20 items-center gap-4 rounded-xl border border-border p-4 text-left transition-colors hover:border-[#FE6006]/50 hover:bg-[#FFF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FE6006]/40"
+                              className="group flex min-h-20 items-center gap-4 rounded-xl border border-border p-4 text-left transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                             >
-                              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF0E7] text-[#FE6006]">
+                              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                                 <RoleIcon className="h-5 w-5" aria-hidden="true" />
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-black text-[#00225B]">{label}</span>
+                                <span className="block cds-card-heading text-foreground">{label}</span>
                                 <span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
                               </span>
                               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -1260,7 +1260,7 @@ export default function StaffManagementPage() {
                         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         Change role
                       </button>
-                      <DialogTitle className="text-xl font-black text-[#00225B]">
+                      <DialogTitle className="cds-section-heading">
                         Add {selectedRole ? ROLE_LABELS[selectedRole] : "Staff Member"}
                       </DialogTitle>
                       <DialogDescription>Fill in the staff member&apos;s details. Their role is pre-assigned.</DialogDescription>
@@ -1342,7 +1342,7 @@ export default function StaffManagementPage() {
                       <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={isCreatingStaff}>
                         Cancel
                       </Button>
-                      <Button type="submit" className="bg-[#FE6006] text-white hover:bg-[#E85605]" disabled={isCreatingStaff}>
+                      <Button type="submit" disabled={isCreatingStaff}>
                         {isCreatingStaff && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                         Add Staff Member
                       </Button>
@@ -1357,10 +1357,10 @@ export default function StaffManagementPage() {
       </header>
 
       <main className="space-y-5 px-4 py-5 sm:px-6">
-        <section aria-label="Staff summary" className="rounded-xl border border-border bg-card shadow-sm">
+        <section aria-label="Staff summary" className="rounded-xl border border-border bg-card shadow-card">
           <div className="grid grid-cols-3 divide-x divide-border">
             {[
-              { label: "Total Staff", value: staff.length, icon: Users, iconClass: "bg-[#FFF0E7] text-[#FE6006]" },
+              { label: "Total Staff", value: staff.length, icon: Users, iconClass: "bg-primary/10 text-primary" },
               { label: "Active now", value: totalActive, icon: UserCheck, iconClass: "bg-emerald-50 text-emerald-600" },
               { label: "Offline", value: totalOffline, icon: UserRoundX, iconClass: "bg-slate-100 text-slate-500" },
             ].map(({ label, value, icon: SummaryIcon, iconClass }) => (
@@ -1372,9 +1372,9 @@ export default function StaffManagementPage() {
                   {isLoading ? (
                     <Skeleton className="h-6 w-8" />
                   ) : (
-                    <p className="text-xl font-black leading-none text-[#00225B] sm:text-2xl">{value}</p>
+                    <p className="cds-kpi-value leading-none text-foreground">{value}</p>
                   )}
-                  <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+                  <p className="cds-kpi-label mt-1 truncate uppercase tracking-wide text-muted-foreground">
                     {label}
                   </p>
                 </div>
@@ -1383,7 +1383,7 @@ export default function StaffManagementPage() {
           </div>
         </section>
 
-        <section aria-label="Staff filters" className="rounded-xl border border-border bg-card p-3 shadow-sm">
+        <section aria-label="Staff filters" className="rounded-xl border border-border bg-card p-3 shadow-card">
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
             <div className="relative min-w-0 flex-1">
               <Label htmlFor="staff-search" className="sr-only">Search staff by name or email</Label>
@@ -1445,14 +1445,14 @@ export default function StaffManagementPage() {
             </div>
 
             {filtersAreActive && (
-              <Button type="button" variant="ghost" size="sm" className="self-start text-[#FE6006] hover:bg-[#FFF0E7] hover:text-[#E85605] md:self-auto" onClick={clearFilters}>
+              <Button type="button" variant="ghost" size="sm" className="self-start text-primary hover:bg-primary/10 hover:text-primary md:self-auto" onClick={clearFilters}>
                 Clear filters
               </Button>
             )}
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-labelledby="staff-directory-title" aria-busy={isLoading}>
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card" aria-labelledby="staff-directory-title" aria-busy={isLoading}>
           <h2 id="staff-directory-title" className="sr-only">Staff directory</h2>
 
           {isLoading ? (
@@ -1465,7 +1465,7 @@ export default function StaffManagementPage() {
                   <CircleAlert className="h-6 w-6" aria-hidden="true" />
                 </span>
               }
-              title={<span className="text-base text-[#00225B]">Staff couldn&apos;t be loaded</span>}
+              title={<span className="cds-card-heading text-foreground">Staff couldn&apos;t be loaded</span>}
               description={loadError}
               descriptionClassName="max-w-sm"
               action={
@@ -1477,13 +1477,13 @@ export default function StaffManagementPage() {
             />
           ) : staff.length === 0 ? (
             <div className="flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF0E7] text-[#FE6006]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Users className="h-6 w-6" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 text-base font-bold text-[#00225B]">No staff members yet.</h3>
+              <h3 className="cds-card-heading mt-4 text-foreground">No staff members yet.</h3>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">Add your first staff member to give your team access to Chillow.</p>
               {canManageStaff && (
-                <Button type="button" className="mt-5 bg-[#FE6006] text-white hover:bg-[#E85605]" onClick={() => setDialogOpen(true)}>
+                <Button type="button" className="mt-5" onClick={() => setDialogOpen(true)}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Add Staff
                 </Button>
@@ -1492,7 +1492,7 @@ export default function StaffManagementPage() {
           ) : filteredStaff.length === 0 ? (
             <div className="flex min-h-64 flex-col items-center justify-center px-6 py-12 text-center">
               <Search className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-              <h3 className="mt-4 text-base font-bold text-[#00225B]">No staff members match these filters.</h3>
+              <h3 className="cds-card-heading mt-4 text-foreground">No staff members match these filters.</h3>
               <Button type="button" variant="outline" className="mt-5" onClick={clearFilters}>Clear filters</Button>
             </div>
           ) : (
@@ -1501,12 +1501,12 @@ export default function StaffManagementPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-secondary/30 hover:bg-secondary/30">
-                      <TableHead className="h-11 pl-4 text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Staff member</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Role</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Status / Activity</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Account</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Joined</TableHead>
-                      <TableHead className="w-14 pr-4 text-right text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Actions</TableHead>
+                      <TableHead className="cds-supporting-text h-11 pl-4 font-semibold uppercase tracking-[0.12em] text-muted-foreground">Staff member</TableHead>
+                      <TableHead className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-muted-foreground">Role</TableHead>
+                      <TableHead className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-muted-foreground">Status / Activity</TableHead>
+                      <TableHead className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-muted-foreground">Account</TableHead>
+                      <TableHead className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-muted-foreground">Joined</TableHead>
+                      <TableHead className="cds-supporting-text w-14 pr-4 text-right font-semibold uppercase tracking-[0.12em] text-muted-foreground">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1521,7 +1521,7 @@ export default function StaffManagementPage() {
                         <TableRow
                           key={memberKey}
                           data-state={selectedStaffId === memberKey ? "selected" : undefined}
-                          className="cursor-pointer hover:bg-[#FFF8F4] data-[state=selected]:bg-[#FFF3EB]"
+                          className="cursor-pointer hover:bg-hover data-[state=selected]:bg-selected"
                           onClick={() => openStaffDetails(member)}
                         >
                           <TableCell className="min-w-[230px] py-3 pl-4">
@@ -1533,7 +1533,7 @@ export default function StaffManagementPage() {
                             >
                               <StaffAvatar name={member.name} />
                               <span className="min-w-0">
-                                <span className="block truncate text-sm font-bold text-[#00225B]">{member.name}</span>
+                                <span className="block truncate text-sm font-semibold text-foreground">{member.name}</span>
                                 <span className="mt-0.5 block max-w-48 truncate text-xs text-muted-foreground" title={member.email}>{member.email}</span>
                               </span>
                             </button>
@@ -1569,7 +1569,7 @@ export default function StaffManagementPage() {
                     <button
                       type="button"
                       key={getMemberKey(member)}
-                      className="block w-full px-4 py-4 text-left transition-colors hover:bg-[#FFF8F4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FE6006]/50"
+                      className="block w-full px-4 py-4 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
                       onClick={() => openStaffDetails(member)}
                       aria-label={`View details for ${member.name}`}
                     >
@@ -1577,7 +1577,7 @@ export default function StaffManagementPage() {
                         <StaffAvatar name={member.name} />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="truncate text-sm font-bold text-[#00225B]">{member.name}</span>
+                            <span className="truncate text-sm font-semibold text-foreground">{member.name}</span>
                             <RoleBadge role={role} />
                           </span>
                           <span className="mt-1 block truncate text-xs text-muted-foreground">{member.email}</span>

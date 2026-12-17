@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Updated to luxe restaurant palette: champagne/cream, warm gold, deep charcoal, with rich accents */
+  /* CDS v1.0: Chillow's warm neutral brand foundation. Keep product identity here. */
   --background: oklch(0.98 0.005 70);
   --foreground: oklch(0.15 0.02 60);
   --card: oklch(1 0 0);
@@ -24,6 +24,18 @@
   --border: oklch(0.93 0.005 70);
   --input: oklch(0.97 0.005 70);
   --ring: oklch(0.62 0.2 45);
+  --success: oklch(0.58 0.16 150);
+  --success-foreground: oklch(0.98 0.01 150);
+  --warning: oklch(0.72 0.16 75);
+  --warning-foreground: oklch(0.22 0.04 75);
+  --info: oklch(0.58 0.14 245);
+  --info-foreground: oklch(0.98 0.01 245);
+  --disabled: oklch(0.88 0.005 70);
+  --disabled-foreground: oklch(0.52 0.01 60);
+  --selected: oklch(0.94 0.04 48);
+  --selected-foreground: oklch(0.24 0.08 45);
+  --hover: oklch(0.95 0.015 65);
+  --active: oklch(0.91 0.025 60);
   --chart-1: oklch(0.62 0.2 45);
   --chart-2: oklch(0.65 0.22 48);
   --chart-3: oklch(0.58 0.18 40);
@@ -38,6 +50,8 @@
   --sidebar-accent-foreground: oklch(0.98 0.005 70);
   --sidebar-border: oklch(0.93 0.005 70);
   --sidebar-ring: oklch(0.62 0.2 45);
+  --cds-shadow-card: 0 1px 2px rgb(26 20 14 / 0.05), 0 8px 24px rgb(26 20 14 / 0.04);
+  --cds-shadow-popover: 0 12px 32px rgb(26 20 14 / 0.12);
 }
 
 .dark {
@@ -60,6 +74,18 @@
   --border: oklch(0.25 0.02 60);
   --input: oklch(0.25 0.02 60);
   --ring: oklch(0.68 0.22 48);
+  --success: oklch(0.7 0.15 150);
+  --success-foreground: oklch(0.14 0.03 150);
+  --warning: oklch(0.78 0.15 78);
+  --warning-foreground: oklch(0.18 0.04 75);
+  --info: oklch(0.72 0.14 245);
+  --info-foreground: oklch(0.14 0.03 245);
+  --disabled: oklch(0.3 0.015 60);
+  --disabled-foreground: oklch(0.62 0.015 70);
+  --selected: oklch(0.3 0.06 48);
+  --selected-foreground: oklch(0.96 0.01 70);
+  --hover: oklch(0.24 0.02 60);
+  --active: oklch(0.3 0.025 60);
   --chart-1: oklch(0.68 0.22 48);
   --chart-2: oklch(0.72 0.24 50);
   --chart-3: oklch(0.65 0.2 45);
@@ -73,6 +99,8 @@
   --sidebar-accent-foreground: oklch(0.12 0.02 60);
   --sidebar-border: oklch(0.25 0.02 60);
   --sidebar-ring: oklch(0.68 0.22 48);
+  --cds-shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.14);
+  --cds-shadow-popover: 0 12px 32px rgb(0 0 0 / 0.32);
 }
 
 @theme inline {
@@ -97,6 +125,18 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -106,6 +146,10 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 8px);
+  --radius-2xl: calc(var(--radius) + 12px);
+  --radius-pill: 9999px;
+  --shadow-card: var(--cds-shadow-card);
+  --shadow-popover: var(--cds-shadow-popover);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -127,6 +171,16 @@
 
 /* Enhanced animations and utilities */
 @layer utilities {
+  /* CDS semantic typography. Prefer these over arbitrary font weights/sizes. */
+  .cds-page-title { font-size: 1.5rem; line-height: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+  .cds-page-description { font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; }
+  .cds-section-heading { font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
+  .cds-card-heading { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+  .cds-kpi-value { font-size: clamp(1.5rem, 2vw, 1.75rem); line-height: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cds-kpi-label { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+  .cds-supporting-text { font-size: 0.75rem; line-height: 1.125rem; font-weight: 400; }
+  .cds-tabular { font-variant-numeric: tabular-nums; }
+
   .scroll-smooth {
     scroll-behavior: smooth;
   }

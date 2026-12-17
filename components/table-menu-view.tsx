@@ -239,7 +239,7 @@ function TableMenuContent({
     >
       <main
         className={`min-h-screen overflow-x-hidden ${itemCount > 0 ? "pb-36" : "pb-24"}`}
-        style={{ backgroundColor: "var(--brand-background, hsl(var(--background)))" }}
+        style={{ backgroundColor: "var(--brand-background, var(--background))" }}
       >
         {!isSavedView && !isQrOrderingDisabled && (
           <FeaturedSwiper
@@ -341,7 +341,7 @@ function TableMenuContent({
             data-testid="saved-meals-view"
           >
             <div className="mb-6 flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,#EA601A)]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,#EA601A)]">
                 <Heart className="h-5 w-5" fill="currentColor" aria-hidden="true" />
               </span>
               <div>
@@ -491,7 +491,7 @@ function TableMenuContent({
                         <section key={category} aria-labelledby={`category-${category}`}>
                           <div className="mb-5 flex items-center justify-between gap-4">
                             <div className="flex min-w-0 items-center gap-3">
-                              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,#EA601A)]">
+                              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,#EA601A)]">
                                 <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
                               </span>
                               <div className="min-w-0">

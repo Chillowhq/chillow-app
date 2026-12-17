@@ -107,7 +107,7 @@ export default function GuestWaitstaffRequestSheet({
                   onClick={() => onSelectReason(reason.id)}
                   className={`flex min-h-20 w-full items-center gap-4 rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 motion-reduce:transition-none ${
                     selected
-                      ? "border-[var(--brand-primary,#EA601A)] bg-[var(--brand-muted,hsl(var(--secondary)))] shadow-sm"
+                      ? "border-[var(--brand-primary,#EA601A)] bg-[var(--brand-muted,var(--secondary))] shadow-sm"
                       : "border-border bg-card hover:border-[var(--brand-primary,#EA601A)]/50 hover:bg-secondary/40"
                   }`}
                 >

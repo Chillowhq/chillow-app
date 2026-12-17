@@ -224,7 +224,7 @@ export default function InventoryOverviewPage() {
       value: summary.activeItems,
       description: "Ingredients and supplies",
       icon: Boxes,
-      tone: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
+      tone: "bg-info/10 text-info",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
     },
     {
@@ -232,7 +232,7 @@ export default function InventoryOverviewPage() {
       value: inStockItems,
       description: "Available after existing orders",
       icon: PackageCheck,
-      tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
+      tone: "bg-success/10 text-success",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
     },
     {
@@ -240,7 +240,7 @@ export default function InventoryOverviewPage() {
       value: summary.lowStockItems,
       description: "Available stock has reached its alert level",
       icon: TriangleAlert,
-      tone: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
+      tone: "bg-warning/10 text-warning-foreground",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true", stockStatus: "low_stock" }),
     },
     {
@@ -248,7 +248,7 @@ export default function InventoryOverviewPage() {
       value: summary.outOfStockItems,
       description: "No available quantity",
       icon: PackageX,
-      tone: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+      tone: "bg-destructive/10 text-destructive",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true", stockStatus: "out_of_stock" }),
     },
   ]
@@ -260,8 +260,8 @@ export default function InventoryOverviewPage() {
       <section className="@container" aria-labelledby="inventory-summary-heading">
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <h2 id="inventory-summary-heading" className="text-lg font-semibold">Stock overview</h2>
-            <p className="text-sm text-muted-foreground">Available stock shows what's left after setting aside items for existing orders.</p>
+            <h2 id="inventory-summary-heading" className="cds-section-heading">Stock overview</h2>
+            <p className="cds-page-description text-muted-foreground">Available stock shows what's left after setting aside items for existing orders.</p>
           </div>
           {loading ? <RefreshCw className="size-4 animate-spin text-muted-foreground" aria-label="Refreshing inventory overview" /> : null}
         </div>
@@ -274,7 +274,7 @@ export default function InventoryOverviewPage() {
                   <CardHeader className="flex-row items-start justify-between space-y-0 px-4">
                     <div>
                       <CardDescription>{card.label}</CardDescription>
-                      <CardTitle className="mt-3 text-3xl tabular-nums">{card.value}</CardTitle>
+                      <CardTitle className="cds-kpi-value mt-3">{card.value}</CardTitle>
                     </div>
                     <div className={`flex size-10 items-center justify-center rounded-lg ${card.tone}`}>
                       <Icon className="size-5" aria-hidden="true" />
@@ -332,8 +332,8 @@ export default function InventoryOverviewPage() {
 
       <section aria-labelledby="inventory-quick-actions-heading">
         <div className="mb-3">
-          <h2 id="inventory-quick-actions-heading" className="text-base font-semibold">Quick actions</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Choose an item before recording a stock movement.</p>
+          <h2 id="inventory-quick-actions-heading" className="cds-card-heading">Quick actions</h2>
+          <p className="cds-page-description mt-1 text-muted-foreground">Choose an item before recording a stock movement.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {canManage ? (

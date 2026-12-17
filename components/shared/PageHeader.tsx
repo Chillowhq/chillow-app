@@ -27,7 +27,7 @@ export function PageHeader({
       <div>
         <h1
           className={cn(
-            "text-2xl font-black tracking-tight text-foreground",
+            "cds-page-title text-foreground",
             titleClassName,
           )}
         >
@@ -36,7 +36,7 @@ export function PageHeader({
         {description ? (
           <p
             className={cn(
-              "mt-0.5 text-sm text-muted-foreground",
+              "cds-page-description mt-1 text-muted-foreground",
               descriptionClassName,
             )}
           >

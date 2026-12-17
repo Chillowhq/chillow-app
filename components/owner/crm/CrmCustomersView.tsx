@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   Users,
   Search,
@@ -9,6 +9,10 @@ import {
   ChevronRight
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  DateRangeSelector,
+  type DateRangeSelectorOption,
+} from "@/components/shared/DateRangeSelector"
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/axios-config"
 import { useAuthContext } from "@/contexts/AuthContext"
@@ -42,6 +46,17 @@ export type GuestProfile = {
   marketingConsent: boolean
 }
 
+type CrmDateRange = "all" | "today" | "yesterday" | "last7" | "thisMonth" | "custom"
+
+const CRM_DATE_RANGE_OPTIONS = [
+  { value: "all", label: "All time" },
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "last7", label: "Last 7 days" },
+  { value: "thisMonth", label: "This month" },
+  { value: "custom", label: "Custom" },
+] as const satisfies readonly DateRangeSelectorOption<CrmDateRange>[]
+
 type CrmCustomersViewProps = {
   requestedGuestId?: string | null
   onRequestedGuestHandled?: () => void
@@ -57,9 +72,8 @@ export function CrmCustomersView({
   const [error, setError] = useState<string | null>(null)
 
   const [filterBy, setFilterBy] = useState<string>("customers")
-  const [dateRange, setDateRange] = useState<string>("all")
-  const [customStartDate, setCustomStartDate] = useState<string>("")
-  const [customEndDate, setCustomEndDate] = useState<string>("")
+  const [dateRange, setDateRange] = useState<CrmDateRange>("all")
+  const [customRange, setCustomRange] = useState({ from: "", to: "" })
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [cursor, setCursor] = useState<string | null>(null)
@@ -73,11 +87,13 @@ export function CrmCustomersView({
   })
 
   const [selectedGuest, setSelectedGuest] = useState<GuestProfile | null>(null)
+  const guestRequestSequenceRef = useRef(0)
   const { currency, timezone } = useBusinessSettings()
 
 
-  const fetchGuests = async () => {
+  const fetchGuests = useCallback(async () => {
     if (!user?.businessId) return
+    const requestSequence = ++guestRequestSequenceRef.current
     try {
       setIsLoading(true)
       const queryParams = new URLSearchParams()
@@ -87,12 +103,13 @@ export function CrmCustomersView({
       queryParams.append("filterBy", filterBy)
       queryParams.append("dateRange", dateRange)
       if (dateRange === "custom") {
-        if (customStartDate) queryParams.append("startDate", customStartDate)
-        if (customEndDate) queryParams.append("endDate", customEndDate)
+        if (customRange.from) queryParams.append("startDate", customRange.from)
+        if (customRange.to) queryParams.append("endDate", customRange.to)
       }
       if (debouncedSearch) queryParams.append("search", debouncedSearch)
 
       const response = await apiClient.get(`/owner/guests?${queryParams.toString()}`)
+      if (requestSequence !== guestRequestSequenceRef.current) return
       setGuests(response.data.guests || [])
       setPagination(response.data.pagination || { 
         nextCursor: null, 
@@ -102,12 +119,15 @@ export function CrmCustomersView({
         total: 0 
       })
     } catch (err) {
+      if (requestSequence !== guestRequestSequenceRef.current) return
       console.error("Failed to fetch guests:", err)
       setError("Failed to load guests. Please try again.")
     } finally {
-      setIsLoading(false)
+      if (requestSequence === guestRequestSequenceRef.current) {
+        setIsLoading(false)
+      }
     }
-  }
+  }, [customRange, cursor, dateRange, debouncedSearch, direction, filterBy, user?.businessId])
 
 
   // Debounce search
@@ -123,8 +143,8 @@ export function CrmCustomersView({
   useEffect(() => {
     if (!user) return
     if (!user.entitlements?.crm) return // Don't fetch if CRM is locked
-    fetchGuests()
-  }, [user, cursor, direction, filterBy, dateRange, debouncedSearch, customStartDate, customEndDate])
+    void fetchGuests()
+  }, [fetchGuests, user])
 
   const handleFilterChange = (f: string) => {
     setFilterBy(f)
@@ -132,7 +152,7 @@ export function CrmCustomersView({
     setDirection("next")
   }
 
-  const handleDateRangeChange = (dr: string) => {
+  const handleDateRangeChange = (dr: CrmDateRange) => {
     setDateRange(dr)
     setCursor(null)
     setDirection("next")
@@ -179,47 +199,20 @@ export function CrmCustomersView({
         </div>
 
         {/* Date Range Filters */}
-        <div className="px-6 py-3 bg-secondary/10 border-t border-border flex items-center gap-2 overflow-x-auto min-h-[52px]">
-          {(["all", "today", "yesterday", "last7", "thisMonth", "custom"] as const).map((dr) => {
-            const labels: Record<string, string> = {
-              "all": "All Time",
-              "today": "Today",
-              "yesterday": "Yesterday",
-              "last7": "Last 7 Days",
-              "thisMonth": "This Month",
-              "custom": "Custom"
-            }
-            return (
-              <button
-                key={dr}
-                onClick={() => handleDateRangeChange(dr)}
-                className={`whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide transition-all flex items-center gap-2 ${dateRange === dr
-                  ? "bg-foreground text-background shadow-sm"
-                  : "bg-background border border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  }`}
-              >
-                {labels[dr]}
-              </button>
-            )
-          })}
-          
-          {dateRange === "custom" && (
-            <div className="flex items-center gap-2 ml-4">
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={(e) => setCustomStartDate(e.target.value)}
-                className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-              <span className="text-muted-foreground text-xs">to</span>
-              <input
-                type="date"
-                value={customEndDate}
-                onChange={(e) => setCustomEndDate(e.target.value)}
-                className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          )}
+        <div className="px-6 py-3 bg-secondary/10 border-t border-border">
+          <DateRangeSelector
+            value={dateRange}
+            customRange={customRange}
+            options={CRM_DATE_RANGE_OPTIONS}
+            customValue="custom"
+            onValueChange={handleDateRangeChange}
+            onCustomRangeApply={(nextRange) => {
+              setCustomRange(nextRange)
+              handleDateRangeChange("custom")
+            }}
+            idPrefix="guests"
+            ariaLabel="Guest date range"
+          />
         </div>
       </div>
 
@@ -237,10 +230,10 @@ export function CrmCustomersView({
         </div>
 
         {/* Table */}
-        <div className="bg-card rounded-[1.5rem] border border-border overflow-hidden shadow-sm">
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-secondary/50 text-muted-foreground text-xs uppercase font-bold tracking-wider">
+            <table className="w-full text-sm text-left cds-supporting-text">
+              <thead className="bg-secondary/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-6 py-4 whitespace-nowrap">Email / Name</th>
                   <th className="px-6 py-4 whitespace-nowrap">Visits</th>
@@ -287,7 +280,7 @@ export function CrmCustomersView({
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="font-bold text-foreground bg-secondary px-2 py-1 rounded">{guest.paidOrderCount || 0}</span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap font-black text-foreground">
+                      <td className="cds-tabular whitespace-nowrap px-6 py-4 text-sm font-semibold text-foreground">
                         <div>
                           {formatCents(guest.totalSpendCents)}
                           {getGuestTipCents(guest) > 0 && (
@@ -302,8 +295,8 @@ export function CrmCustomersView({
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {guest.marketingConsent ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-green-100 text-green-700 text-xs font-bold uppercase">
-                            <span className="w-1.5 h-1.5 rounded-full bg-green-500" /> Opt-In
+                            <span className="inline-flex items-center gap-1.5 rounded bg-success/10 px-2 py-1 text-xs font-semibold uppercase text-success">
+                              <span className="size-1.5 rounded-full bg-success" /> Opt-In
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-secondary text-muted-foreground text-xs font-bold uppercase">

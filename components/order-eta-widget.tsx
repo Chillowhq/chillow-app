@@ -658,7 +658,7 @@ function CurrentVisitOrderEtaWidget() {
                 <img src={branding.logoUrl} alt="Logo" className="h-full w-full object-cover" />
               </div>
             ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))] shrink-0">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))] shrink-0">
                 <Utensils className="h-6 w-6" />
               </div>
             )}
@@ -700,7 +700,7 @@ function CurrentVisitOrderEtaWidget() {
               const copy = getStatusCopy(order, t, nowMs)
               return (
                 <div key={order.orderId} className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4 shadow-sm transition hover:shadow-md">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,hsl(var(--secondary)))]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,var(--secondary))]">
                     <ShoppingBag className="h-5 w-5 text-[var(--brand-primary,var(--color-primary))]" />
                   </div>
                   <div className="flex-1 min-w-0" key={order.status}>
@@ -724,7 +724,7 @@ function CurrentVisitOrderEtaWidget() {
                     <button
                       data-order-id={order.orderId}
                       onClick={handleViewOrder}
-                      className="px-3 py-1 rounded-full bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))] text-xs font-bold transition hover:opacity-80 active:scale-95"
+                      className="px-3 py-1 rounded-full bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))] text-xs font-bold transition hover:opacity-80 active:scale-95"
                     >
                       {t("orders.details")}
                     </button>
@@ -765,7 +765,7 @@ function CurrentVisitOrderEtaWidget() {
               <div className="flex flex-col pb-6" key={order.status}>
 
                 {/* ── Timer section ─────────────────────────────────────── */}
-                <div className="relative mx-5 overflow-hidden rounded-3xl bg-gradient-to-b from-[var(--brand-muted,hsl(var(--secondary)))] to-card px-4 pb-6 pt-5">
+                <div className="relative mx-5 overflow-hidden rounded-3xl bg-gradient-to-b from-[var(--brand-muted,var(--secondary))] to-card px-4 pb-6 pt-5">
 
                   {/* Decorative background icons */}
                   <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.06]">
@@ -888,7 +888,7 @@ function CurrentVisitOrderEtaWidget() {
                             className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-500 ${isDone
                               ? "border-[var(--brand-primary,var(--color-primary))] bg-[var(--brand-primary,var(--color-primary))] text-white"
                               : isActive
-                                ? "border-[var(--brand-primary,var(--color-primary))] bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))]"
+                                ? "border-[var(--brand-primary,var(--color-primary))] bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))]"
                                 : "border-border bg-background text-muted-foreground"
                               }`}
                           >

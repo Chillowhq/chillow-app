@@ -150,7 +150,7 @@ export default function WaiterRequestPage() {
             <div aria-hidden="true" className="h-1 w-full" style={{ backgroundImage: "linear-gradient(90deg, var(--brand-gradient-from, var(--color-primary)), var(--brand-gradient-to, var(--color-accent)))" }} />
             <div className="p-5 sm:p-7">
             <div className="flex items-center gap-4 sm:gap-6">
-              <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))] sm:h-16 sm:w-16">
+              <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))] sm:h-16 sm:w-16">
                 <Bell className="h-7 w-7 sm:h-8 sm:w-8" />
               </div>
               <div className="min-w-0 flex-1">
@@ -229,7 +229,7 @@ export default function WaiterRequestPage() {
                     onClick={() => setSelectedReason(reason)}
                     className={`flex min-h-14 items-center gap-3 rounded-2xl border px-3.5 py-3 text-left shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,var(--color-primary))] focus-visible:ring-offset-2 ${selected ? "border-[var(--brand-primary,var(--color-primary))] bg-[var(--brand-primary,var(--color-primary))]/5 ring-1 ring-[var(--brand-primary,var(--color-primary))]/20" : "border-border bg-card hover:border-[var(--brand-primary,var(--color-primary))]/40 hover:shadow-md"}`}
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                     <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t(labelKey)}</span>
                     {selected ? <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary,var(--color-primary))]" aria-hidden="true" /> : <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   </button>
@@ -241,7 +241,7 @@ export default function WaiterRequestPage() {
 
         <section aria-labelledby="faq-heading" className="border-t border-border pt-5 sm:pt-6">
           <div className="mb-4 flex items-start gap-3">
-            <div aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))]"><CircleHelp className="h-6 w-6" /></div>
+            <div aria-hidden="true" className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))]"><CircleHelp className="h-6 w-6" /></div>
             <div>
               <h2 id="faq-heading" className="text-lg font-bold tracking-tight text-foreground">{t("help.faqTitle")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{t("help.faqDescription")}</p>
@@ -251,7 +251,7 @@ export default function WaiterRequestPage() {
             {FAQ_ITEMS.map(({ key, icon: Icon }) => (
               <details key={key} className="group rounded-2xl border border-border bg-card shadow-sm open:shadow-md">
                 <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,hsl(var(--secondary)))] text-[var(--brand-primary,var(--color-primary))]"><Icon className="h-5 w-5" /></span>
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-muted,var(--secondary))] text-[var(--brand-primary,var(--color-primary))]"><Icon className="h-5 w-5" /></span>
                   <span className="flex-1 text-sm font-semibold leading-snug text-foreground sm:text-base">{t(`help.${key}Question`)}</span>
                   <ChevronDown className="h-5 w-5 shrink-0 text-[var(--brand-primary,var(--color-primary))] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
                 </summary>

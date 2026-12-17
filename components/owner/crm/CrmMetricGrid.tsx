@@ -12,7 +12,7 @@ import {
   Receipt,
   MailCheck,
 } from "lucide-react"
-import { AnalyticsMetricCard } from "@/components/analytics/shared/AnalyticsMetricCard"
+import { OwnerMetricCard } from "@/components/owner/OwnerMetricCard"
 import { formatPrice } from "@/lib/localization"
 import type { CrmAnalyticsOverview } from "@/types/crm-analytics"
 
@@ -34,7 +34,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
           Customer & Visit Volume
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
             iconClassName="bg-blue-100 dark:bg-blue-950/50"
             value={overview.totalCustomers.toLocaleString()}
@@ -46,7 +46,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<UserPlus className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
             iconClassName="bg-emerald-100 dark:bg-emerald-950/50"
             value={overview.newCustomers.toLocaleString()}
@@ -58,7 +58,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<UserCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
             iconClassName="bg-indigo-100 dark:bg-indigo-950/50"
             value={overview.returningCustomers.toLocaleString()}
@@ -70,7 +70,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<RotateCcw className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
             iconClassName="bg-amber-100 dark:bg-amber-950/50"
             value={`${overview.repeatCustomerRatePercent}%`}
@@ -82,7 +82,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<CalendarCheck className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
             iconClassName="bg-purple-100 dark:bg-purple-950/50"
             value={overview.totalVisits.toLocaleString()}
@@ -94,7 +94,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<Activity className="w-5 h-5 text-teal-600 dark:text-teal-400" />}
             iconClassName="bg-teal-100 dark:bg-teal-950/50"
             value={overview.averageVisitsPerCustomer}
@@ -114,7 +114,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
           Customer Revenue & Marketing
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
             iconClassName="bg-emerald-100 dark:bg-emerald-950/50"
             value={formatCents(overview.customerRevenueCents)}
@@ -126,7 +126,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<CreditCard className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />}
             iconClassName="bg-cyan-100 dark:bg-cyan-950/50"
             value={formatCents(overview.averageSpendPerCustomerCents)}
@@ -138,7 +138,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<Receipt className="w-5 h-5 text-orange-600 dark:text-orange-400" />}
             iconClassName="bg-orange-100 dark:bg-orange-950/50"
             value={formatCents(overview.averageSpendPerVisitCents)}
@@ -150,7 +150,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             }
           />
 
-          <AnalyticsMetricCard
+          <OwnerMetricCard
             icon={<MailCheck className="w-5 h-5 text-green-600 dark:text-green-400" />}
             iconClassName="bg-green-100 dark:bg-green-950/50"
             value={`${overview.marketingConsentPercent}% (${overview.marketingConsentCount.toLocaleString()})`}

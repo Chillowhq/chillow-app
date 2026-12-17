@@ -362,8 +362,8 @@ function Sidebar({
             <img src="/chillow-mark.png" alt="Chillow logo" className="h-full w-full object-contain" />
           </div>
           <div className="flex min-w-0 flex-col justify-center gap-1">
-            <h1 className="font-black text-lg leading-none tracking-tight">
-              <span className="text-[#2B304C]">Chillow</span>
+            <h1 className="cds-card-heading leading-none tracking-tight">
+              <span className="text-foreground">Chillow</span>
             </h1>
             <p className="text-[11px] leading-none text-muted-foreground">{user.role === "manager" ? "Management Portal" : "Owner Portal"}</p>
           </div>
@@ -480,7 +480,7 @@ function OwnerLayoutInner({
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/70 bg-background p-1 shadow-sm">
                 <img src="/chillow-mark.png" alt="Chillow logo" className="h-full w-full object-contain" />
               </div>
-              <span className="font-black text-base tracking-tight">Chillow</span>
+              <span className="cds-card-heading tracking-tight">Chillow</span>
             </div>
             <div className="flex items-center gap-1">
               <OwnerNotificationCenter variant="mobile" controller={notifications} />

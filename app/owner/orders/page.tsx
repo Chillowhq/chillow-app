@@ -9,7 +9,6 @@ import {
 } from "react"
 import {
   ArrowDownWideNarrow,
-  Calendar,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -32,14 +31,13 @@ import {
   formatOrderType,
 } from "@/components/orders/OwnerOrderBadges"
 import { OwnerOrderDetailsSheet } from "@/components/orders/OwnerOrderDetailsSheet"
+import {
+  DateRangeSelector,
+  STANDARD_DATE_RANGE_OPTIONS,
+} from "@/components/shared/DateRangeSelector"
 import { ErrorState } from "@/components/shared/ErrorState"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -95,13 +93,6 @@ const EMPTY_FILTER_OPTIONS: OwnerOrdersFilterOptions = {
   paymentStatuses: [],
   servicePoints: [],
 }
-const RANGE_OPTIONS: Array<{ value: TimeRange; label: string }> = [
-  { value: "today", label: "Today" },
-  { value: "yesterday", label: "Yesterday" },
-  { value: "7days", label: "Last 7 days" },
-  { value: "thisMonth", label: "This month" },
-  { value: "custom", label: "Custom" },
-]
 const STATUS_OPTIONS: Array<{ value: OwnerOrderStatus | "all"; label: string }> = [
   { value: "all", label: "All" },
   { value: "placed", label: "Received" },
@@ -136,14 +127,14 @@ function MetricCard({
   detail: string
 }) {
   return (
-    <article className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <article className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-card">
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", iconClassName)}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-2xl font-black leading-none tracking-tight text-foreground">{value}</p>
-        <h2 className="mt-1 text-sm font-bold text-foreground">{label}</h2>
-        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{detail}</p>
+        <p className="cds-kpi-value text-foreground">{value}</p>
+        <h2 className="cds-kpi-label mt-1 text-foreground">{label}</h2>
+        <p className="cds-supporting-text mt-0.5 leading-snug text-muted-foreground">{detail}</p>
       </div>
     </article>
   )
@@ -192,8 +183,6 @@ export default function OrdersPage() {
 
   const [range, setRange] = useState<TimeRange>("today")
   const [customRange, setCustomRange] = useState({ from: "", to: "" })
-  const [tempCustomRange, setTempCustomRange] = useState({ from: "", to: "" })
-  const [showCustomPicker, setShowCustomPicker] = useState(false)
   const [statusFilter, setStatusFilter] = useState<OwnerOrderStatus | "all">("all")
   const [orderTypeFilter, setOrderTypeFilter] = useState<OwnerOrderType | "all">("all")
   const [paymentFilter, setPaymentFilter] = useState<OwnerOrderPaymentStatus | "all">("all")
@@ -372,13 +361,6 @@ export default function OrdersPage() {
   const pageEnd = Math.min(pageStart + orders.length - 1, knownViewTotal)
   const hasAnyFilters = Boolean(searchQuery || statusFilter !== "all" || secondaryFilterCount)
 
-  const handleApplyCustomRange = () => {
-    if (!tempCustomRange.from || !tempCustomRange.to || tempCustomRange.from > tempCustomRange.to) return
-    setCustomRange(tempCustomRange)
-    setRange("custom")
-    setShowCustomPicker(false)
-  }
-
   const handlePageNavigation = async (direction: PageDirection) => {
     const cursor = direction === "next" ? pagination.nextCursor : pagination.previousCursor
     if (!cursor || isPageLoading) return
@@ -425,109 +407,33 @@ export default function OrdersPage() {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-black tracking-tight text-foreground">Orders</h1>
+              <h1 className="cds-page-title text-foreground">Orders</h1>
               {!isConnected && hasHadTimeToConnect && user?.businessId ? (
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                   Updates paused
                 </span>
               ) : null}
             </div>
-            <p className="mt-0.5 text-sm text-muted-foreground">
+            <p className="cds-page-description mt-1 text-muted-foreground">
               See what needs attention, follow each order, and review completed sales.
             </p>
           </div>
 
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 xl:flex-none">
-              {RANGE_OPTIONS.map((option) => {
-                if (option.value === "custom") {
-                  const customRangeIsValid = Boolean(
-                    tempCustomRange.from &&
-                    tempCustomRange.to &&
-                    tempCustomRange.from <= tempCustomRange.to,
-                  )
-                  return (
-                    <Popover key={option.value} open={showCustomPicker} onOpenChange={setShowCustomPicker}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className={cn(
-                            "h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold",
-                            range === option.value && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
-                          )}
-                          aria-label="Choose a custom order date range"
-                        >
-                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          Custom
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent align="end" className="w-80 space-y-4 p-4">
-                        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-                          <h2 className="text-sm font-bold">Select custom range</h2>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => setShowCustomPicker(false)}
-                            aria-label="Close custom date range"
-                          >
-                            <X className="h-4 w-4" aria-hidden="true" />
-                          </Button>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="space-y-1.5">
-                            <label htmlFor="orders-date-from" className="text-xs font-semibold text-muted-foreground">From</label>
-                            <input
-                              id="orders-date-from"
-                              type="date"
-                              value={tempCustomRange.from}
-                              onChange={(event) => setTempCustomRange((current) => ({ ...current, from: event.target.value }))}
-                              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            />
-                          </div>
-                          <div className="space-y-1.5">
-                            <label htmlFor="orders-date-to" className="text-xs font-semibold text-muted-foreground">To</label>
-                            <input
-                              id="orders-date-to"
-                              type="date"
-                              value={tempCustomRange.to}
-                              onChange={(event) => setTempCustomRange((current) => ({ ...current, to: event.target.value }))}
-                              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            />
-                          </div>
-                        </div>
-                        {tempCustomRange.from && tempCustomRange.to && tempCustomRange.from > tempCustomRange.to ? (
-                          <p className="text-xs font-medium text-destructive" role="alert">The end date must be on or after the start date.</p>
-                        ) : null}
-                        <Button type="button" className="w-full" disabled={!customRangeIsValid} onClick={handleApplyCustomRange}>
-                          Apply range
-                        </Button>
-                      </PopoverContent>
-                    </Popover>
-                  )
-                }
-
-                return (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn(
-                      "h-8 shrink-0 px-3 text-xs font-semibold",
-                      range === option.value && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
-                    )}
-                    onClick={() => setRange(option.value)}
-                    aria-pressed={range === option.value}
-                  >
-                    {option.label}
-                  </Button>
-                )
-              })}
-            </div>
+            <DateRangeSelector
+              value={range}
+              customRange={customRange}
+              options={STANDARD_DATE_RANGE_OPTIONS}
+              customValue="custom"
+              onValueChange={setRange}
+              onCustomRangeApply={(nextRange) => {
+                setCustomRange(nextRange)
+                setRange("custom")
+              }}
+              idPrefix="orders"
+              ariaLabel="Order date range"
+              className="flex-1 xl:flex-none"
+            />
             <Button
               type="button"
               variant="outline"

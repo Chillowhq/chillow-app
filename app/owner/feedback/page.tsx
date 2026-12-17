@@ -11,7 +11,6 @@ import {
 import {
   AlertCircle,
   ArrowRight,
-  Calendar,
   HeartHandshake,
   Info,
   MapPin,
@@ -28,13 +27,12 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  DateRangeSelector,
+  STANDARD_DATE_RANGE_OPTIONS,
+} from "@/components/shared/DateRangeSelector"
 import { ErrorState } from "@/components/shared/ErrorState"
 import { PageHeader } from "@/components/shared/PageHeader"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -96,33 +94,26 @@ type MetricCardProps = {
   tone: "blue" | "green" | "amber" | "violet"
 }
 
-const QUICK_RANGES: { value: Exclude<FeedbackRange, "custom">; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "yesterday", label: "Yesterday" },
-  { value: "7days", label: "Last 7 days" },
-  { value: "thisMonth", label: "This month" },
-]
-
 const METRIC_TONES = {
-  blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  green: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  blue: "bg-info/10 text-info",
+  green: "bg-success/10 text-success",
+  amber: "bg-warning/10 text-warning-foreground",
+  violet: "bg-primary/10 text-primary",
 } as const
 
 const DISTRIBUTION_TONES: Record<number, string> = {
-  5: "bg-emerald-500",
-  4: "bg-emerald-500",
-  3: "bg-amber-400",
-  2: "bg-red-500",
-  1: "bg-red-500",
+  5: "bg-success",
+  4: "bg-success",
+  3: "bg-warning",
+  2: "bg-destructive",
+  1: "bg-destructive",
 }
 
 const EMPTY_REVIEWS: FeedbackReview[] = []
 
 function MetricCard({ label, detail, value, icon: Icon, tone }: MetricCardProps) {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-3">
         <div
           className={cn(
@@ -133,11 +124,11 @@ function MetricCard({ label, detail, value, icon: Icon, tone }: MetricCardProps)
           <Icon className="size-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-2xl font-black leading-none text-foreground">
+          <p className="cds-kpi-value text-foreground">
             {value}
           </p>
-          <h2 className="mt-1.5 text-xs font-bold text-foreground">{label}</h2>
-          <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+          <h2 className="cds-kpi-label mt-1.5 text-foreground">{label}</h2>
+          <p className="cds-supporting-text mt-0.5 leading-4 text-muted-foreground">
             {detail}
           </p>
         </div>
@@ -311,13 +302,7 @@ export default function CustomerFeedbackDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [range, setRange] = useState<FeedbackRange>("thisMonth")
-
-  const [showCustomPicker, setShowCustomPicker] = useState(false)
-  const [customFrom, setCustomFrom] = useState("")
-  const [customTo, setCustomTo] = useState("")
-  const [tempFrom, setTempFrom] = useState("")
-  const [tempTo, setTempTo] = useState("")
-  const [customError, setCustomError] = useState<string | null>(null)
+  const [customRange, setCustomRange] = useState({ from: "", to: "" })
 
   const [searchQuery, setSearchQuery] = useState("")
   const [classification, setClassification] =
@@ -327,6 +312,7 @@ export default function CustomerFeedbackDashboard() {
   const [servicePointFilter, setServicePointFilter] = useState("all")
   const [sort, setSort] = useState<FeedbackSort>("most_recent")
   const [linkedFeedbackId, setLinkedFeedbackId] = useState<string | null>(null)
+  const feedbackRequestSequenceRef = useRef(0)
 
   useEffect(() => {
     setLinkedFeedbackId(new URLSearchParams(window.location.search).get("feedbackId"))
@@ -334,6 +320,7 @@ export default function CustomerFeedbackDashboard() {
 
   const fetchData = useCallback(
     async (selectedRange: FeedbackRange, from?: string, to?: string) => {
+      const requestSequence = ++feedbackRequestSequenceRef.current
       setLoading(true)
       setError(null)
       setData(null)
@@ -347,43 +334,37 @@ export default function CustomerFeedbackDashboard() {
         const response = await apiClient.get<FeedbackAnalytics>(
           "/owner/feedback?" + params.toString(),
         )
+        if (requestSequence !== feedbackRequestSequenceRef.current) return
         setData(response.data)
       } catch (requestError) {
+        if (requestSequence !== feedbackRequestSequenceRef.current) return
         console.error("Failed to load feedback analytics", requestError)
         setError(
           "Customer feedback could not be loaded. Check your connection and try again.",
         )
       } finally {
-        setLoading(false)
+        if (requestSequence === feedbackRequestSequenceRef.current) {
+          setLoading(false)
+        }
       }
     },
     [],
   )
 
   useEffect(() => {
-    if (range !== "custom") void fetchData(range)
-  }, [fetchData, range])
-
-  const handleApplyCustom = () => {
-    if (!tempFrom || !tempTo) return
-    if (tempFrom > tempTo) {
-      setCustomError("The start date must be on or before the end date.")
-      return
-    }
-
-    setCustomError(null)
-    setCustomFrom(tempFrom)
-    setCustomTo(tempTo)
-    setRange("custom")
-    setShowCustomPicker(false)
-    void fetchData("custom", tempFrom, tempTo)
-  }
+    if (range === "custom" && (!customRange.from || !customRange.to)) return
+    void fetchData(
+      range,
+      range === "custom" ? customRange.from : undefined,
+      range === "custom" ? customRange.to : undefined,
+    )
+  }, [customRange, fetchData, range])
 
   const handleRefresh = () => {
     void fetchData(
       range,
-      range === "custom" ? customFrom : undefined,
-      range === "custom" ? customTo : undefined,
+      range === "custom" ? customRange.from : undefined,
+      range === "custom" ? customRange.to : undefined,
     )
   }
 
@@ -538,123 +519,21 @@ export default function CustomerFeedbackDashboard() {
           description="Understand guest satisfaction and what guests are telling you."
           action={
             <div className="flex w-full min-w-0 items-center gap-2 lg:w-auto">
-            <div className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-border bg-card p-1 lg:flex-none">
-              <div className="flex min-w-max items-center">
-                {QUICK_RANGES.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    disabled={loading}
-                    aria-pressed={range === option.value}
-                    className={cn(
-                      "min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-                      range === option.value
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                    onClick={() => {
-                      setRange(option.value)
-                      setShowCustomPicker(false)
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-
-                <Popover
-                  open={showCustomPicker}
-                  onOpenChange={(open) => {
-                    setShowCustomPicker(open)
-                    if (!open) setCustomError(null)
-                  }}
-                >
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={loading}
-                      aria-pressed={range === "custom"}
-                      className={cn(
-                        "flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-                        range === "custom"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                    >
-                      <Calendar className="size-3.5" aria-hidden="true" />
-                      {range === "custom" && customFrom
-                        ? customFrom + " – " + customTo
-                        : "Custom"}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className="w-[min(18rem,calc(100vw-2rem))] space-y-4 rounded-xl p-4"
-                    align="end"
-                  >
-                    <div className="flex items-center justify-between border-b border-border pb-3">
-                      <h2 className="text-sm font-bold">Select custom range</h2>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setShowCustomPicker(false)}
-                        aria-label="Close custom date range"
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    </div>
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="feedback-custom-from"
-                        className="text-xs font-semibold text-muted-foreground"
-                      >
-                        From
-                      </label>
-                      <Input
-                        id="feedback-custom-from"
-                        type="date"
-                        value={tempFrom}
-                        max={tempTo || undefined}
-                        onChange={(event) => {
-                          setTempFrom(event.target.value)
-                          setCustomError(null)
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="feedback-custom-to"
-                        className="text-xs font-semibold text-muted-foreground"
-                      >
-                        To
-                      </label>
-                      <Input
-                        id="feedback-custom-to"
-                        type="date"
-                        value={tempTo}
-                        min={tempFrom || undefined}
-                        onChange={(event) => {
-                          setTempTo(event.target.value)
-                          setCustomError(null)
-                        }}
-                      />
-                    </div>
-                    {customError ? (
-                      <p className="text-xs text-destructive" role="alert">
-                        {customError}
-                      </p>
-                    ) : null}
-                    <Button
-                      type="button"
-                      className="w-full"
-                      disabled={!tempFrom || !tempTo}
-                      onClick={handleApplyCustom}
-                    >
-                      Apply range
-                    </Button>
-                  </PopoverContent>
-                </Popover>
-              </div>
-            </div>
+            <DateRangeSelector
+              value={range}
+              customRange={customRange}
+              options={STANDARD_DATE_RANGE_OPTIONS}
+              customValue="custom"
+              onValueChange={setRange}
+              onCustomRangeApply={(nextRange) => {
+                setCustomRange(nextRange)
+                setRange("custom")
+              }}
+              idPrefix="feedback"
+              ariaLabel="Feedback date range"
+              disabled={loading}
+              className="flex-1 lg:flex-none"
+            />
             <Button
               type="button"
               variant="outline"

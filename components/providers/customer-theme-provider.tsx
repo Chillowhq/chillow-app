@@ -4,6 +4,7 @@ import React, { ReactNode, useMemo } from "react"
 import { usePathname } from "next/navigation"
 import { GuestPublicConfigProvider, usePublicBusinessConfig } from "./guest-public-config-provider"
 import { CustomerRouteSkeleton } from "@/components/customer-loading-skeletons"
+import { resolveGuestBrandForeground } from "@/lib/guest-branding-colors"
 
 export const CustomerThemeContext = React.createContext<{
   branding: any
@@ -34,15 +35,20 @@ function CustomerTheme({ children }: { children: ReactNode }) {
   const themeVars = useMemo(() => {
     if (!useBranding || !branding) return {}
     
+    const primary = branding.primaryColor || '#EA601A'
+    const brandForeground = resolveGuestBrandForeground(primary)
+
     return {
-      '--primary': branding.primaryColor || '#EA601A',
-      '--brand-primary': branding.primaryColor || '#EA601A',
+      '--primary': primary,
+      '--primary-foreground': brandForeground,
+      '--brand-primary': primary,
       '--brand-secondary': branding.secondaryColor || '#2B304C',
       '--brand-accent': branding.accentColor || '#FB923C',
       '--brand-background': branding.backgroundColor || '#F8F9FA',
       '--brand-gradient-from': branding.primaryColor || '#EA601A',
       '--brand-gradient-to': branding.accentColor || '#ff8c42',
-      '--brand-text': '#FFFFFF', // Text on brand colors
+      '--brand-text-on-brand': brandForeground,
+      '--brand-text': brandForeground, // Backwards-compatible alias
       '--brand-muted': `${branding.primaryColor || '#EA601A'}15`,
       '--brand-border': `${branding.primaryColor || '#EA601A'}33`,
       '--brand-ring': `${branding.primaryColor || '#EA601A'}33`,

@@ -964,7 +964,7 @@ export default function MenuPage() {
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">Menu</h1>
+            <h1 className="cds-page-title text-foreground">Menu</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">Manage your menu items and categories</p>
           </div>
           {canManageMenu && (
@@ -1210,7 +1210,7 @@ export default function MenuPage() {
           <div className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-6">
             <section aria-labelledby="item-details-heading" className="space-y-4">
               <div>
-                <h2 id="item-details-heading" className="text-xs font-black uppercase tracking-[0.16em] text-[#00225B] dark:text-blue-200">Item Details</h2>
+                <h2 id="item-details-heading" className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-foreground">Item Details</h2>
                 <p className="mt-1 text-xs text-muted-foreground">What guests see on your menu.</p>
               </div>
 
@@ -1346,7 +1346,7 @@ export default function MenuPage() {
 
             <section aria-labelledby="service-availability-heading" className="space-y-4 border-t border-border pt-6">
               <div>
-                <h2 id="service-availability-heading" className="text-xs font-black uppercase tracking-[0.16em] text-[#00225B] dark:text-blue-200">Service &amp; Availability</h2>
+                <h2 id="service-availability-heading" className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-foreground">Service &amp; Availability</h2>
                 <p className="mt-1 text-xs text-muted-foreground">Control guest visibility and preparation routing.</p>
               </div>
               <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/30 p-4">
@@ -1393,7 +1393,7 @@ export default function MenuPage() {
 
             <section aria-labelledby="stock-ingredients-heading" className="space-y-4 border-t border-border pt-6">
               <div>
-                <h2 id="stock-ingredients-heading" className="text-xs font-black uppercase tracking-[0.16em] text-[#00225B] dark:text-blue-200">Stock &amp; Ingredients</h2>
+                <h2 id="stock-ingredients-heading" className="cds-supporting-text font-semibold uppercase tracking-[0.12em] text-foreground">Stock &amp; Ingredients</h2>
                 <p className="mt-1 text-xs text-muted-foreground">Choose whether customers can order this item and review the ingredients used to make it.</p>
               </div>
               {editingItem?.inventory?.mode === "recipe" && (

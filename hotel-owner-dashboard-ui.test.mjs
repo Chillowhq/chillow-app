@@ -4,6 +4,7 @@ import test from "node:test"
 
 const pagePath = new URL("./app/owner/dashboard/page.tsx", import.meta.url)
 const hotelDashboardPath = new URL("./components/owner/dashboard/HotelDashboard.tsx", import.meta.url)
+const dashboardPrimitivesPath = new URL("./components/owner/dashboard/DashboardPrimitives.tsx", import.meta.url)
 
 async function source(path) {
   return readFile(path, "utf8")
@@ -87,4 +88,36 @@ test("hotel-relevant realtime events refresh the shared owner dashboard", async 
   ]) {
     assert.match(page, new RegExp(event))
   }
+})
+
+test("food-service activity preserves the feed behind a five-item scroll viewport", async () => {
+  const [page, primitives] = await Promise.all([
+    source(pagePath),
+    source(dashboardPrimitivesPath),
+  ])
+
+  assert.match(page, /<DashboardActivityTimeline/)
+  assert.match(page, /scrollable/)
+  assert.match(primitives, /max-h-\[22rem\] overflow-y-auto/)
+})
+
+test("dashboard live state is rendered from the canonical SSE connection", async () => {
+  const [page, primitives] = await Promise.all([
+    source(pagePath),
+    source(dashboardPrimitivesPath),
+  ])
+
+  assert.match(page, /const \{ connectionState \} = useEventSource/)
+  assert.match(primitives, /Live connection: \$\{config\.label\}/)
+})
+
+test("live activity is business-day scoped, sorted, and refreshes at rollover", async () => {
+  const page = await source(pagePath)
+
+  assert.match(page, /title="Live Activity"/)
+  assert.match(page, /Real-time updates from your business\./)
+  assert.match(page, /businessDayKey\(event\.time, timezone\) === currentBusinessDay/)
+  assert.match(page, /new Date\(right\.time\)\.getTime\(\) - new Date\(left\.time\)\.getTime\(\)/)
+  assert.match(page, /millisecondsUntilNextBusinessDay\(timezone\)/)
+  assert.match(page, /feedback_created: handleOperationalSseEvent/)
 })

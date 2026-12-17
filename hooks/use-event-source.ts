@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react"
 import { useOptionalGuestEventSource } from "@/components/providers/guest-event-source-provider"
 import { isGuestEventUrl, resolveEventSourceUrl } from "@/lib/guest-event-source"
 
+export type EventSourceConnectionState =
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "reconnecting"
+
 /**
  * useEventSource hook
  * Connects to a server-sent events (SSE) stream and handles reconnections.
@@ -24,6 +30,7 @@ export function useEventSource(
     const optionsRef = useRef(options)
     const hasConnectedOnce = useRef(false)
     const [isConnected, setIsConnected] = useState(false)
+    const [connectionState, setConnectionState] = useState<EventSourceConnectionState>("disconnected")
 
     // Keep handlers up to date without triggering reconnection
     useEffect(() => {
@@ -36,19 +43,30 @@ export function useEventSource(
     }, [options])
 
     useEffect(() => {
-        if (!url) return
+        if (!url) {
+            setIsConnected(false)
+            setConnectionState("disconnected")
+            return
+        }
+
+        setConnectionState("connecting")
 
         if (sharedTransport && isGuestEventUrl(url)) {
             const absoluteUrl = resolveEventSourceUrl(url)
             const subscription = sharedTransport.subscribe(absoluteUrl, {
                 handlers: () => handlersRef.current,
                 options: () => optionsRef.current,
-                connected: setIsConnected,
+                connected: (connected) => {
+                    setIsConnected(connected)
+                    setConnectionState(connected ? "connected" : "reconnecting")
+                },
             })
             subscriptionRef.current = subscription
             return () => {
                 subscription.unsubscribe()
                 if (subscriptionRef.current === subscription) subscriptionRef.current = null
+                setIsConnected(false)
+                setConnectionState("disconnected")
             }
         }
 
@@ -67,6 +85,7 @@ export function useEventSource(
 
             es.onopen = () => {
                 setIsConnected(true)
+                setConnectionState("connected")
 
                 // First connection
                 if (!hasConnectedOnce.current) {
@@ -85,6 +104,7 @@ export function useEventSource(
                 // overlay or log the guest token embedded in the stream URL.
                 console.warn("[SSE] Connection interrupted; reconnecting.")
                 setIsConnected(false)
+                setConnectionState("reconnecting")
                 // Native EventSource will automatically try to reconnect.
             }
 
@@ -124,12 +144,22 @@ export function useEventSource(
             }
 
             setIsConnected(false)
+            setConnectionState("disconnected")
             hasConnectedOnce.current = false
         }
     }, [url, sharedTransport])
 
     return {
         isConnected,
-        close: () => subscriptionRef.current ? subscriptionRef.current.unsubscribe() : eventSourceRef.current?.close(),
+        connectionState,
+        close: () => {
+            if (subscriptionRef.current) {
+                subscriptionRef.current.unsubscribe()
+            } else {
+                eventSourceRef.current?.close()
+            }
+            setIsConnected(false)
+            setConnectionState("disconnected")
+        },
     }
 }
