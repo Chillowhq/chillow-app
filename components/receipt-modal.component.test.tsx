@@ -81,7 +81,7 @@ describe("ReceiptModal", () => {
         resolveSend = resolve
       }),
     )
-    const { container } = renderReceiptModal({ onSend })
+    renderReceiptModal({ onSend })
 
     await user.type(emailInput(), "guest@example.com")
     const submit = screen.getByRole("button", { name: "I want a receipt" }) as HTMLButtonElement
@@ -90,7 +90,7 @@ describe("ReceiptModal", () => {
     await waitFor(() => {
       expect(onSend).toHaveBeenCalledOnce()
       expect(submit.disabled).toBe(true)
-      expect(container.querySelector("form")?.getAttribute("aria-busy")).toBe("true")
+      expect(document.querySelector("form")?.getAttribute("aria-busy")).toBe("true")
     })
 
     await user.click(submit)

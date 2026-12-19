@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
 import { X, Camera, AlertCircle, RefreshCcw } from "lucide-react"
 import { CameraLoadingOverlaySkeleton } from "@/components/customer-loading-skeletons"
+import { getValidatedQrBootstrapPath } from "@/lib/qr-capability"
 
 export default function ScanPage() {
   const router = useRouter()
@@ -72,20 +73,14 @@ export default function ScanPage() {
       console.error("Failed to stop scanner", e)
     }
 
-    // Try to parse URL and redirect
+    // Only the canonical Chillow QR bootstrap route may create a guest session.
     try {
-      // Validate string is a URL
-      const url = new URL(decodedText)
-      window.location.href = url.toString()
+      const bootstrapPath = getValidatedQrBootstrapPath(decodedText, window.location.origin)
+      if (!bootstrapPath) throw new Error("unsupported-qr")
+      router.push(bootstrapPath)
     } catch {
-      // If it's not a valid full URL, attempt router.push just in case it's a relative path,
-      // or fallback to letting them know it was invalid.
-      if (decodedText.startsWith("/")) {
-        router.push(decodedText)
-      } else {
-        setStatus("error")
-        setErrorMessage("Scanned QR code is not a valid URL")
-      }
+      setStatus("error")
+      setErrorMessage("This is not a valid Chillow table QR code. You can also use your device camera app to scan the physical QR code.")
     }
   }
 

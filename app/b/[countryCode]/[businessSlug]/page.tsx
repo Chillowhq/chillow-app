@@ -11,6 +11,7 @@ import {
   parsePublicReservationModes,
   type PublicReservationMode,
 } from "@/lib/public-reservation-mode";
+import { GuestThemeScope } from "@/components/providers/guest-theme-scope";
 
 export default function PublicHubPage() {
   const params = useParams();
@@ -93,6 +94,7 @@ export default function PublicHubPage() {
   const hasPublicReservations = publicReservationModes !== null && publicReservationModes.length > 0;
 
   return (
+    <GuestThemeScope branding={branding}>
     <main className="min-h-screen bg-background pb-12" style={{ "--theme-primary": primaryColor } as React.CSSProperties}>
       
       {/* Cover Image & Logo Header */}
@@ -231,5 +233,6 @@ export default function PublicHubPage() {
         </div>
       </div>
     </main>
+    </GuestThemeScope>
   );
 }

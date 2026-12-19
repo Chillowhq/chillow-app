@@ -66,6 +66,14 @@ describe("guest translated menu controls", () => {
     expect(useCartStore.getState().items[0]).toMatchObject({ name: "Chicken", description: "With rice", category: "Chef specials", quantity: 3 })
     expect(useCartStore.getState().items[0]).not.toHaveProperty("localized")
   })
+  it("renders exactly one close button for the item detail sheet", async () => {
+    render(<GuestLanguageProvider><ItemDetailSheet item={item} isOpen onClose={() => undefined} /></GuestLanguageProvider>)
+
+    const closeButtons = screen.getAllByRole("button").filter((button) =>
+      button.getAttribute("aria-label")?.toLowerCase().includes("close"),
+    )
+    expect(closeButtons).toHaveLength(1)
+  })
   it("renders a deterministic English source fallback before browser preferences hydrate", () => {
     const html = renderToString(<GuestLanguageProvider><MenuCard item={item} onClick={() => undefined} /></GuestLanguageProvider>)
     expect(html).toContain("Chicken")

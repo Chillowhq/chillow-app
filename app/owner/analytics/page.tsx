@@ -61,10 +61,6 @@ export default function OwnerAnalytics() {
   })
 
 
-  if (!isLocked && loading && !data) {
-    return <AnalyticsSkeleton />
-  }
-
   const foodService = data?.modules.foodService
   const lodging = data?.modules.lodging
   const tabs: AnalyticsTabOption<AnalyticsViewId>[] = [
@@ -132,6 +128,8 @@ export default function OwnerAnalytics() {
           compact={Boolean(data)}
         />
       ) : null}
+
+      {!data && loading ? <AnalyticsSkeleton showHeader={false} /> : null}
 
       {data && renderedView === "overview" ? (
         <div

@@ -31,6 +31,7 @@ import {
   YAxis,
 } from "recharts"
 import { formatPrice, pluralize } from "@/lib/localization"
+import { MetricInfoTooltip } from "@/components/shared/MetricInfoTooltip"
 import type {
   FoodServiceAnalyticsModule,
   OwnerAnalyticsRange,
@@ -169,7 +170,7 @@ function SectionCard({
   className = "",
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   icon: ReactNode
   children: ReactNode
   className?: string
@@ -184,9 +185,11 @@ function SectionCard({
         </span>
         <div className="min-w-0">
           <h2 className="text-sm font-black text-foreground">{title}</h2>
-          <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
-            {subtitle}
-          </p>
+          {subtitle ? (
+            <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
+              {subtitle}
+            </p>
+          ) : null}
         </div>
       </div>
       {children}
@@ -198,12 +201,14 @@ function MetricCard({
   label,
   value,
   description,
+  info,
   icon,
   accent,
 }: {
   label: string
   value: ReactNode
   description?: string
+  info?: string
   icon: ReactNode
   accent: Accent
 }) {
@@ -215,23 +220,26 @@ function MetricCard({
         aria-hidden="true"
         className={`absolute inset-x-0 top-0 h-0.5 ${accentClasses.line}`}
       />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col items-center gap-2 text-center">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accentClasses.icon}`}
         >
           {icon}
         </span>
         <div className="min-w-0">
-          <p className="text-[10px] font-bold leading-3 text-muted-foreground sm:text-[11px]">
-            {label}
-          </p>
+          <div className="flex items-center justify-center gap-1">
+            <p className="text-[10px] font-bold leading-3 text-muted-foreground sm:text-[11px]">
+              {label}
+            </p>
+            {info ? <MetricInfoTooltip label={label} content={info} /> : null}
+          </div>
           <p className="mt-0.5 truncate text-xl font-black tracking-tight text-foreground sm:text-2xl">
             {value}
           </p>
         </div>
       </div>
       {description ? (
-        <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+        <p className="mt-2 text-center text-[10px] leading-4 text-muted-foreground">
           {description}
         </p>
       ) : null}
@@ -244,6 +252,21 @@ function EmptyPanel({ children }: { children: ReactNode }) {
     <div className="flex min-h-40 items-center justify-center px-5 py-8 text-center text-sm text-muted-foreground">
       {children}
     </div>
+  )
+}
+
+function MetricHeader({
+  label,
+  info,
+}: {
+  label: string
+  info?: string
+}) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span>{label}</span>
+      {info ? <MetricInfoTooltip label={label} content={info} /> : null}
+    </span>
   )
 }
 
@@ -394,7 +417,7 @@ export function FoodServiceAnalytics({
                 ? `${data.overview.averagePrepTimeMinutes} min`
                 : "—"
             }
-            description="From order creation to ready or completed"
+            info="Average time from order creation until the order is ready or completed."
             icon={<Clock3 className="h-5 w-5" />}
             accent="violet"
           />
@@ -420,6 +443,7 @@ export function FoodServiceAnalytics({
           <MetricCard
             label="Total Tips Collected"
             value={formatCents(data.tips.totalTipsCents, currency)}
+            info="Total tips recorded on paid orders in the selected period."
             icon={<HandCoins className="h-5 w-5" />}
             accent="blue"
           />
@@ -430,7 +454,7 @@ export function FoodServiceAnalytics({
                 ? formatCents(data.tips.averageTipCents, currency)
                 : "—"
             }
-            description="Across tipped paid orders"
+            info="Total tips divided by paid orders that included a tip."
             icon={<WalletCards className="h-5 w-5" />}
             accent="emerald"
           />
@@ -441,12 +465,14 @@ export function FoodServiceAnalytics({
                 ? formatCents(data.tips.highestTipCents, currency)
                 : "—"
             }
+            info="Largest individual tip recorded on a paid order in the selected period."
             icon={<TrendingUp className="h-5 w-5" />}
             accent="orange"
           />
           <MetricCard
             label="Orders With Tips"
             value={data.tips.ordersWithTips}
+            info="Number of paid orders that included a tip."
             icon={<ShoppingBag className="h-5 w-5" />}
             accent="violet"
           />
@@ -458,7 +484,7 @@ export function FoodServiceAnalytics({
                   ? `${data.tips.tipRatePercent.toFixed(1)}%`
                   : "—"
               }
-              description="Tipped paid orders / all paid orders"
+              info="Paid orders that included a tip divided by all paid orders in the selected period."
               icon={<BarChart3 className="h-5 w-5" />}
               accent="rose"
             />
@@ -833,7 +859,6 @@ export function FoodServiceAnalytics({
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-5">
           <SectionCard
             title="Calls by Reason"
-            subtitle="Current request categories"
             icon={<Receipt className="h-4 w-4" />}
             className="lg:col-span-3"
           >
@@ -872,14 +897,16 @@ export function FoodServiceAnalytics({
 
           <SectionCard
             title="Response Times"
-            subtitle="From request creation to staff action"
             icon={<Timer className="h-4 w-4" />}
             className="lg:col-span-2"
           >
             <dl className="grid grid-cols-2 gap-3 p-4">
               <div className="rounded-xl bg-blue-50/70 p-3 dark:bg-blue-950/20">
                 <dt className="text-[10px] font-semibold text-muted-foreground">
-                  Avg First Response
+                  <MetricHeader
+                    label="Avg First Response"
+                    info="Average time from service request creation to the first staff acknowledgement."
+                  />
                 </dt>
                 <dd className="mt-1 text-lg font-black text-foreground">
                   {formatDuration(data.serviceRequests.averageResponseTimeSeconds)}
@@ -887,7 +914,10 @@ export function FoodServiceAnalytics({
               </div>
               <div className="rounded-xl bg-emerald-50/70 p-3 dark:bg-emerald-950/20">
                 <dt className="text-[10px] font-semibold text-muted-foreground">
-                  Avg Resolution
+                  <MetricHeader
+                    label="Avg Resolution"
+                    info="Average time from service request creation to when it is marked resolved."
+                  />
                 </dt>
                 <dd className="mt-1 text-lg font-black text-foreground">
                   {formatDuration(data.serviceRequests.averageResolutionTimeSeconds)}
@@ -895,7 +925,10 @@ export function FoodServiceAnalytics({
               </div>
               <div className="rounded-xl border border-border p-3">
                 <dt className="text-[10px] font-semibold text-muted-foreground">
-                  Resolution Rate
+                  <MetricHeader
+                    label="Resolution Rate"
+                    info="Resolved service requests divided by all service requests in the selected period."
+                  />
                 </dt>
                 <dd className="mt-1 text-base font-black text-foreground">
                   {resolutionRate === null ? "—" : `${resolutionRate}%`}
@@ -903,7 +936,10 @@ export function FoodServiceAnalytics({
               </div>
               <div className="rounded-xl border border-border p-3">
                 <dt className="text-[10px] font-semibold text-muted-foreground">
-                  Miss Rate
+                  <MetricHeader
+                    label="Miss Rate"
+                    info="Service requests that expired before resolution divided by all service requests in the selected period."
+                  />
                 </dt>
                 <dd className="mt-1 text-base font-black text-foreground">
                   {missRate === null ? "—" : `${missRate}%`}
@@ -932,9 +968,24 @@ export function FoodServiceAnalytics({
                       <th scope="col" className="px-3 py-2.5 text-left">#</th>
                       <th scope="col" className="px-3 py-2.5 text-left">Service Point</th>
                       <th scope="col" className="px-3 py-2.5 text-right">Orders</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Paid Revenue</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Avg Paid Order</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Paid / Unpaid</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Paid Revenue"
+                          info="Gross amount from paid orders in this service-point performance set."
+                        />
+                      </th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Avg Paid Order"
+                          info="Average gross amount of paid orders at this service point."
+                        />
+                      </th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Paid / Unpaid"
+                          info="Counts of paid and not-paid orders in this service-point performance set."
+                        />
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -979,9 +1030,9 @@ export function FoodServiceAnalytics({
                       <p className="text-sm font-black text-foreground">{row.orderCount} orders</p>
                     </div>
                     <dl className="mt-3 grid grid-cols-3 gap-2 text-[10px]">
-                      <div><dt className="text-muted-foreground">Paid revenue</dt><dd className="mt-1 font-bold text-foreground">{formatCents(row.paidRevenueCents, currency)}</dd></div>
-                      <div><dt className="text-muted-foreground">Avg paid</dt><dd className="mt-1 font-bold text-foreground">{row.paidOrders > 0 ? formatCents(row.averagePaidOrderValueCents, currency) : "—"}</dd></div>
-                      <div><dt className="text-muted-foreground">Paid / unpaid</dt><dd className="mt-1 font-bold text-foreground">{row.paidOrders} / {row.unpaidOrders}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Paid revenue" info="Gross amount from paid orders in this service-point performance set." /></dt><dd className="mt-1 font-bold text-foreground">{formatCents(row.paidRevenueCents, currency)}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Avg paid" info="Average gross amount of paid orders at this service point." /></dt><dd className="mt-1 font-bold text-foreground">{row.paidOrders > 0 ? formatCents(row.averagePaidOrderValueCents, currency) : "—"}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Paid / unpaid" info="Counts of paid and not-paid orders in this service-point performance set." /></dt><dd className="mt-1 font-bold text-foreground">{row.paidOrders} / {row.unpaidOrders}</dd></div>
                     </dl>
                   </article>
                 ))}
@@ -994,7 +1045,6 @@ export function FoodServiceAnalytics({
 
         <SectionCard
           title="Waitstaff Activity"
-          subtitle="Operational service activity for the selected period"
           icon={<Users className="h-4 w-4" />}
         >
           {data.staffPerformance.length > 0 ? (
@@ -1007,12 +1057,32 @@ export function FoodServiceAnalytics({
                   <thead className="sticky top-0 z-10 bg-secondary/95">
                     <tr className="text-[9px] font-black uppercase tracking-wide text-muted-foreground">
                       <th scope="col" className="px-3 py-2.5 text-left">Staff member</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Acknowledged</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Acknowledged"
+                          info="Service requests attributed to this staff member through the acknowledgement event."
+                        />
+                      </th>
                       <th scope="col" className="px-3 py-2.5 text-right">Resolved</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Avg Response</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Avg Resolution</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Avg Response"
+                          info="Average time from request creation to acknowledgement for requests acknowledged by this staff member."
+                        />
+                      </th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Avg Resolution"
+                          info="Average time from request creation to resolution for requests resolved by this staff member."
+                        />
+                      </th>
                       <th scope="col" className="px-3 py-2.5 text-right">Orders Served</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Offline Payments</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">
+                        <MetricHeader
+                          label="Offline Payments"
+                          info="Paid orders attributed to staff through the offline payment channel."
+                        />
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -1039,12 +1109,12 @@ export function FoodServiceAnalytics({
                   <article key={staff.staffId} className="p-4">
                     <p className="text-sm font-black text-foreground">{staff.name}</p>
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[10px] sm:grid-cols-3">
-                      <div><dt className="text-muted-foreground">Acknowledged</dt><dd className="mt-1 font-bold text-foreground">{staff.callsAcknowledged}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Acknowledged" info="Service requests attributed to this staff member through the acknowledgement event." /></dt><dd className="mt-1 font-bold text-foreground">{staff.callsAcknowledged}</dd></div>
                       <div><dt className="text-muted-foreground">Resolved</dt><dd className="mt-1 font-bold text-foreground">{staff.callsResolved}</dd></div>
-                      <div><dt className="text-muted-foreground">Avg response</dt><dd className="mt-1 font-bold text-foreground">{formatDuration(staff.averageResponseTimeSeconds)}</dd></div>
-                      <div><dt className="text-muted-foreground">Avg resolution</dt><dd className="mt-1 font-bold text-foreground">{formatDuration(staff.averageResolutionTimeSeconds)}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Avg response" info="Average time from request creation to acknowledgement for requests acknowledged by this staff member." /></dt><dd className="mt-1 font-bold text-foreground">{formatDuration(staff.averageResponseTimeSeconds)}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Avg resolution" info="Average time from request creation to resolution for requests resolved by this staff member." /></dt><dd className="mt-1 font-bold text-foreground">{formatDuration(staff.averageResolutionTimeSeconds)}</dd></div>
                       <div><dt className="text-muted-foreground">Orders served</dt><dd className="mt-1 font-bold text-foreground">{staff.ordersServed}</dd></div>
-                      <div><dt className="text-muted-foreground">Offline payments</dt><dd className="mt-1 font-bold text-foreground">{staff.paymentsConfirmed > 0 ? `${formatCents(staff.totalOfflinePaymentsConfirmedCents, currency)} (${staff.paymentsConfirmed})` : "—"}</dd></div>
+                      <div><dt className="text-muted-foreground"><MetricHeader label="Offline payments" info="Paid orders attributed to staff through the offline payment channel." /></dt><dd className="mt-1 font-bold text-foreground">{staff.paymentsConfirmed > 0 ? `${formatCents(staff.totalOfflinePaymentsConfirmedCents, currency)} (${staff.paymentsConfirmed})` : "—"}</dd></div>
                     </dl>
                   </article>
                 ))}

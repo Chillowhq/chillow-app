@@ -150,7 +150,20 @@ describe("Request waitstaff page session validity", () => {
 
     const themeRoot = document.querySelector(".customer-menu-theme")
     const requestButton = screen.getByRole("button", { name: "Request Waitstaff" })
-    expect(themeRoot).toBeNull()
+    expect(themeRoot?.getAttribute("data-guest-appearance")).toBe("light")
     expect(requestButton.getAttribute("style")).toContain("var(--brand-gradient-from, var(--color-primary))")
+  })
+
+  it("keeps Guest Appearance dark even when merchant colour branding is disabled", () => {
+    mocks.businessConfig = {
+      orderingPreferences: { callWaiterEnabled: true },
+      brandingAccess: { canUseBranding: false },
+      branding: { enabled: false, guestAppearance: "dark" },
+    }
+    renderPage()
+
+    const themeRoot = document.querySelector(".customer-menu-theme")
+    expect(themeRoot?.getAttribute("data-guest-appearance")).toBe("dark")
+    expect(document.body.getAttribute("data-guest-appearance")).toBe("dark")
   })
 })

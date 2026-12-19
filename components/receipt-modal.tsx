@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { Mail, X } from "lucide-react"
+import { GuestDialog } from "@/components/guest/overlays/GuestDialog"
 import { Field } from "@/components/forms/Field"
 import { FormNotice } from "@/components/forms/FormNotice"
 import { Input } from "@/components/ui/input"
@@ -51,8 +52,6 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
         }
     }, [defaultEmail, isOpen, reset])
 
-    if (!isOpen) return null
-
     const submitReceipt = async (values: ReceiptModalFormValues) => {
         if (submissionInFlight.current) return
 
@@ -73,8 +72,16 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
     }
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200 backdrop-blur-md">
-            <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl border border-border overflow-hidden animate-in zoom-in-95 duration-200">
+        <GuestDialog
+            open={isOpen}
+            onOpenChange={(open) => {
+                if (!open && !isSubmitting) onDecline()
+            }}
+            title={t("receipt.title")}
+            description={t("receipt.description")}
+            contentClassName="shadow-2xl"
+        >
+            <div className="overflow-hidden">
                 <div className="p-8 relative">
                     <button
                         onClick={onDecline}
@@ -86,8 +93,8 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                     <div className="w-16 h-16 bg-gradient-to-br from-[var(--brand-gradient-from,var(--color-primary))]/20 to-[var(--brand-gradient-to,var(--color-accent))]/10 rounded-full flex items-center justify-center mb-5 mx-auto shadow-lg">
                         <Mail className="w-8 h-8 text-[var(--brand-primary,var(--color-primary))]" />
                     </div>
-                    <h2 className="text-2xl font-black text-center text-foreground mb-2">{t("receipt.title")}</h2>
-                    <p className="text-sm text-center text-foreground/70 mb-8 leading-relaxed">
+                    <h2 className="text-2xl font-black text-center text-foreground mb-2" aria-hidden="true">{t("receipt.title")}</h2>
+                    <p className="text-sm text-center text-foreground/70 mb-8 leading-relaxed" aria-hidden="true">
                         {t("receipt.description")}
                     </p>
                     <form
@@ -160,6 +167,6 @@ export default function ReceiptModal({ isOpen, onSend, onDecline, defaultEmail =
                     </form>
                 </div>
             </div>
-        </div>
+        </GuestDialog>
     )
 }

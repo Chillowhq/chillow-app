@@ -11,7 +11,7 @@ export const brandingFormSchema = z.object({
   primaryColor: hexColorSchema,
   secondaryColor: hexColorSchema,
   accentColor: hexColorSchema,
-  backgroundColor: hexColorSchema,
+  guestAppearance: z.enum(["light", "dark"]),
   removeQuickServeBranding: z.boolean(),
 })
 
@@ -27,7 +27,7 @@ export function getBrandingFormDefaultValues(
     primaryColor: branding?.primaryColor || "#EA601A",
     secondaryColor: branding?.secondaryColor || "#2B304C",
     accentColor: branding?.accentColor || "#FB923C",
-    backgroundColor: branding?.backgroundColor || "#F8F9FA",
+    guestAppearance: branding?.guestAppearance === "dark" ? "dark" : "light",
     removeQuickServeBranding: branding?.removeQuickServeBranding || false,
   }
 }
@@ -42,7 +42,7 @@ export function toBrandingPayload(
     primaryColor: values.primaryColor,
     secondaryColor: values.secondaryColor,
     accentColor: values.accentColor,
-    backgroundColor: values.backgroundColor,
+    guestAppearance: values.guestAppearance,
     removeQuickServeBranding: values.removeQuickServeBranding,
   }
 }

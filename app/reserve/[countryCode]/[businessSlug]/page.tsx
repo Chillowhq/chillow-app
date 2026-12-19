@@ -39,6 +39,7 @@ import {
   resolvePublicReservationMode,
   type PublicReservationMode,
 } from "@/lib/public-reservation-mode";
+import { GuestThemeScope } from "@/components/providers/guest-theme-scope";
 
 const STEPS = ["When?", "Details", "Contact", "Confirm"] as const;
 
@@ -554,6 +555,7 @@ export default function ReservationPage() {
 
   // ── Main Reservation Form ──────────────────────────────────────────────────
   return (
+    <GuestThemeScope branding={business?.branding}>
     <main
       className="min-h-screen bg-background pb-16"
       style={{ "--theme-primary": primaryColor } as React.CSSProperties}
@@ -1149,5 +1151,6 @@ export default function ReservationPage() {
         </div>
       </div>
     </main>
+    </GuestThemeScope>
   );
 }

@@ -199,6 +199,7 @@ export default function OrdersPage() {
   const activeRequestRef = useRef<AbortController | null>(null)
   const requestSequenceRef = useRef(0)
   const currentPageRequestRef = useRef<PageRequest>(FIRST_PAGE_REQUEST)
+  const hasLoadedOrdersRef = useRef(false)
   const realtimeRefreshTimerRef = useRef<NodeJS.Timeout | null>(null)
   const lastOrderTriggerRef = useRef<HTMLElement | null>(null)
 
@@ -282,6 +283,7 @@ export default function OrdersPage() {
         setNewOrdersAvailable(false)
       }
       setError(null)
+      hasLoadedOrdersRef.current = true
       return "success"
     } catch (fetchError) {
       if (requestController.signal.aborted) return "cancelled"
@@ -310,7 +312,7 @@ export default function OrdersPage() {
       clearTimeout(realtimeRefreshTimerRef.current)
       realtimeRefreshTimerRef.current = null
     }
-    void fetchOrders(FIRST_PAGE_REQUEST)
+    void fetchOrders(FIRST_PAGE_REQUEST, { preserveRows: hasLoadedOrdersRef.current })
   }, [customRange, fetchOrders, range, user])
 
   useEffect(() => {
@@ -449,7 +451,10 @@ export default function OrdersPage() {
         </div>
       </header>
 
-      <main className="space-y-5 p-4 sm:p-6">
+      <main className="space-y-5 p-4 sm:p-6" aria-busy={isPageLoading}>
+        {isPageLoading ? (
+          <p className="sr-only" role="status">Updating orders…</p>
+        ) : null}
         {error && !isLoading ? (
           <ErrorState
             className="rounded-2xl border border-destructive/30 bg-destructive/5 px-5 py-8"

@@ -2,9 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useWatch } from "react-hook-form"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { GuestDialog } from "@/components/guest/overlays/GuestDialog"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/forms/Field"
 import { FormNotice } from "@/components/forms/FormNotice"
@@ -52,6 +52,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
     control,
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<FeedbackModalFormValues>({
     resolver: zodResolver(feedbackModalSchema),
@@ -62,11 +63,45 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
   })
   const rating = useWatch({ control, name: "rating" })
   const commentRegistration = register("comment")
+  const dismissalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const interactionKeyRef = useRef(0)
+
+  const clearDismissalTimer = () => {
+    if (dismissalTimerRef.current) {
+      clearTimeout(dismissalTimerRef.current)
+      dismissalTimerRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    interactionKeyRef.current += 1
+    submissionInFlight.current = false
+    clearDismissalTimer()
+    setSubmitted(false)
+    setShowGooglePrompt(false)
+    setFormError(null)
+    reset(getFeedbackModalDefaultValues())
+  }, [orderId, businessId, reset])
+
+  useEffect(() => {
+    if (!isOpen) {
+      interactionKeyRef.current += 1
+      submissionInFlight.current = false
+      clearDismissalTimer()
+      setSubmitted(false)
+      setShowGooglePrompt(false)
+      setFormError(null)
+      reset(getFeedbackModalDefaultValues())
+    }
+
+    return clearDismissalTimer
+  }, [isOpen, reset])
 
   const submitFeedback = async (values: FeedbackModalFormValues) => {
     if (submissionInFlight.current) return
 
     submissionInFlight.current = true
+    const interactionKey = interactionKeyRef.current
     setFormError(null)
 
     try {
@@ -79,8 +114,9 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
         }),
       )
 
-      handleSuccess(values.rating)
+      if (interactionKey === interactionKeyRef.current) handleSuccess(values.rating)
     } catch (error) {
+      if (interactionKey !== interactionKeyRef.current) return
       if (isFeedbackAlreadySubmittedConflict(error)) {
         handleSuccess(values.rating)
         return
@@ -90,7 +126,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
         : t("feedback.error")
       setFormError(classifyFormApiError(error, fallbackMessage))
     } finally {
-      submissionInFlight.current = false
+      if (interactionKey === interactionKeyRef.current) submissionInFlight.current = false
     }
   }
 
@@ -111,7 +147,9 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
     if (submittedRating >= 4) {
       setShowGooglePrompt(true)
     } else {
-      setTimeout(() => {
+      clearDismissalTimer()
+      dismissalTimerRef.current = setTimeout(() => {
+        dismissalTimerRef.current = null
         setIsOpen(false)
       }, 3000)
     }
@@ -133,8 +171,15 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
     // Restaurant success state with rebooking CTA
     if (reservationUrl) {
       return (
-        <Dialog open={isOpen} onOpenChange={handleDismissSuccess}>
-          <DialogContent className="sm:max-w-md w-[calc(100%-2rem)] text-center p-8 border-none shadow-2xl rounded-[32px] bg-white outline-none">
+        <GuestDialog
+          open={isOpen}
+          onOpenChange={(open) => {
+            if (!open) handleDismissSuccess()
+          }}
+          title={t("feedback.success")}
+          description={t("feedback.sentTo", { business: businessName || t("utility.business") })}
+          contentClassName="sm:max-w-md w-[calc(100%-2rem)] text-center p-8 border-border shadow-2xl rounded-[32px]"
+        >
             <div className="flex flex-col items-center gap-4 py-4">
               <motion.div 
                 initial={{ scale: 0 }} 
@@ -143,8 +188,8 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               >
                 <CheckCircle2 className="w-10 h-10 text-green-600" />
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
-              <p className="text-gray-500 font-medium text-sm">
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">{t("feedback.success")}</h2>
+              <p className="text-muted-foreground font-medium text-sm">
                 {t("feedback.sentTo", { business: businessName || t("utility.business") })}
               </p>
               
@@ -161,22 +206,28 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full rounded-2xl h-14 font-bold border-gray-200 bg-white text-black hover:bg-gray-100 hover:text-black"
+                  className="w-full rounded-2xl h-14 font-bold border-border bg-card text-card-foreground hover:bg-secondary"
                   onClick={handleDismissSuccess}
                 >
                   {t("feedback.continueDining")}
                 </Button>
               </div>
             </div>
-          </DialogContent>
-        </Dialog>
+        </GuestDialog>
       )
     }
 
     // Non-restaurant: existing Google Review / thank-you state
     return (
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-md w-[calc(100%-2rem)] text-center p-8 border-none shadow-2xl rounded-[32px] bg-white outline-none">
+      <GuestDialog
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) setIsOpen(false)
+        }}
+        title={t("feedback.success")}
+        description={showGooglePrompt ? t("feedback.googlePrompt") : t("feedback.description", { business: businessName || t("utility.business") })}
+        contentClassName="sm:max-w-md w-[calc(100%-2rem)] text-center p-8 border-border shadow-2xl rounded-[32px]"
+      >
           {showGooglePrompt ? (
             <div className="flex flex-col items-center gap-4">
               <motion.div 
@@ -186,12 +237,12 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               >
                 <ThumbsUp className="w-10 h-10 text-green-600" />
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
-              <p className="text-gray-500 font-medium text-sm">{t("feedback.googlePrompt")}</p>
-              <p className="text-sm font-bold mt-2 text-gray-800">{t("feedback.googleAsk")}</p>
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">{t("feedback.success")}</h2>
+              <p className="text-muted-foreground font-medium text-sm">{t("feedback.googlePrompt")}</p>
+              <p className="text-sm font-bold mt-2 text-foreground">{t("feedback.googleAsk")}</p>
               
               <div className="flex gap-3 mt-6 w-full">
-                <Button variant="outline" className="flex-1 rounded-2xl h-14 font-bold border-gray-200 text-gray-600 hover:bg-gray-50" onClick={() => setIsOpen(false)}>
+                <Button variant="outline" className="flex-1 rounded-2xl h-14 font-bold border-border text-muted-foreground hover:bg-secondary" onClick={() => setIsOpen(false)}>
                   {t("feedback.noThanks")}
                 </Button>
                 <Button className="flex-1 bg-black hover:bg-black/80 text-white rounded-2xl h-14 font-bold shadow-xl shadow-black/20" onClick={() => {
@@ -207,22 +258,28 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               <motion.div 
                 initial={{ scale: 0 }} 
                 animate={{ scale: 1 }} 
-                className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-2 text-4xl shadow-inner"
+                className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-2 text-4xl shadow-inner"
               >
                 🙏
               </motion.div>
-              <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900">{t("feedback.success")}</DialogTitle>
-              <p className="text-gray-500 font-medium text-sm">{t("feedback.description", { business: businessName || t("utility.business") })}</p>
+              <h2 className="text-3xl font-extrabold tracking-tight text-foreground">{t("feedback.success")}</h2>
+              <p className="text-muted-foreground font-medium text-sm">{t("feedback.description", { business: businessName || t("utility.business") })}</p>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+      </GuestDialog>
     )
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className={`sm:max-w-md w-[calc(100%-2rem)] p-0 border-none shadow-2xl rounded-[32px] overflow-hidden transition-colors duration-500 outline-none ${activeRating ? activeRating.color : "bg-white"}`}>
+    <GuestDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) setIsOpen(false)
+      }}
+      title={t("feedback.title")}
+      description={feedbackPrompt}
+      contentClassName="sm:max-w-md w-[calc(100%-2rem)] p-0 border border-border bg-card shadow-2xl rounded-[32px] overflow-hidden"
+    >
         <div className="flex flex-col max-h-[80vh]">
           {/* Header */}
           <div className="pt-6 pb-4 px-6 flex flex-col items-center shrink-0">
@@ -243,15 +300,15 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center text-4xl shadow-sm mb-4"
+                  className="w-16 h-16 bg-muted rounded-full flex items-center justify-center text-4xl shadow-sm mb-4"
                 >
                   👋
                 </motion.div>
               )}
             </AnimatePresence>
             
-            <DialogTitle className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2">{t("feedback.title")}</DialogTitle>
-            <p className="text-sm font-medium text-gray-500">{feedbackPrompt}</p>
+            <h2 className="text-3xl font-extrabold tracking-tight text-foreground mb-2">{t("feedback.title")}</h2>
+            <p className="text-sm font-medium text-muted-foreground">{feedbackPrompt}</p>
           </div>
 
           {/* Scrollable Content Area */}
@@ -293,7 +350,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                         >
                           {r.emoji}
                         </motion.div>
-                        <span className={`text-[10px] sm:text-xs font-semibold transition-colors ${rating === r.value ? "text-gray-900" : "text-gray-400"}`}>
+                        <span className={`text-[10px] sm:text-xs font-semibold transition-colors ${rating === r.value ? "text-foreground" : "text-muted-foreground"}`}>
                           {r.label}
                         </span>
                       </button>
@@ -325,7 +382,7 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
                       <textarea
                         {...commentRegistration}
                         {...controlProps}
-                        className="w-full h-24 p-4 text-sm rounded-2xl border-none bg-white shadow-inner shadow-black/5 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/5 resize-none"
+                        className="w-full h-24 p-4 text-sm rounded-2xl border border-input bg-card text-card-foreground shadow-inner shadow-black/5 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
                         placeholder={commentPlaceholder}
                         maxLength={500}
                         disabled={isSubmitting}
@@ -347,9 +404,9 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
               </FormNotice>
             ) : null}
 
-            <Button 
-              className="w-full h-14 rounded-2xl text-base font-bold text-white hover:brightness-90 shadow-lg mt-6" 
-              style={{ backgroundColor: 'var(--brand-secondary, #2B304C)' }}
+            <Button
+              className="w-full h-14 rounded-2xl text-base font-bold text-[var(--brand-text-on-brand,white)] hover:brightness-90 shadow-lg mt-6"
+              style={{ backgroundColor: "var(--brand-primary, #EA601A)" }}
               onClick={() => void handleSubmit(submitFeedback)()}
               disabled={isSubmitting}
             >
@@ -358,12 +415,11 @@ export function FeedbackModal({ isOpen, setIsOpen, orderId, businessId, onSubmit
           </div>
 
           {/* Footer */}
-          <div className="shrink-0 py-4 border-t border-black/5 bg-white/50 backdrop-blur-sm flex justify-center items-center gap-2 text-xs font-medium text-gray-400">
+          <div className="shrink-0 py-4 border-t border-border bg-secondary flex justify-center items-center gap-2 text-xs font-medium text-muted-foreground">
             <Lock className="w-3 h-3" />
             {t("feedback.anonymous")}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+    </GuestDialog>
   )
 }

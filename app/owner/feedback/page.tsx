@@ -33,6 +33,7 @@ import {
 } from "@/components/shared/DateRangeSelector"
 import { ErrorState } from "@/components/shared/ErrorState"
 import { PageHeader } from "@/components/shared/PageHeader"
+import { MetricInfoTooltip } from "@/components/shared/MetricInfoTooltip"
 import {
   Select,
   SelectContent,
@@ -92,6 +93,7 @@ type MetricCardProps = {
   value: string | number
   icon: ComponentType<{ className?: string }>
   tone: "blue" | "green" | "amber" | "violet"
+  info?: string
 }
 
 const METRIC_TONES = {
@@ -111,7 +113,7 @@ const DISTRIBUTION_TONES: Record<number, string> = {
 
 const EMPTY_REVIEWS: FeedbackReview[] = []
 
-function MetricCard({ label, detail, value, icon: Icon, tone }: MetricCardProps) {
+function MetricCard({ label, detail, value, icon: Icon, tone, info }: MetricCardProps) {
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-card">
       <div className="flex items-center gap-3">
@@ -127,7 +129,10 @@ function MetricCard({ label, detail, value, icon: Icon, tone }: MetricCardProps)
           <p className="cds-kpi-value text-foreground">
             {value}
           </p>
-          <h2 className="cds-kpi-label mt-1.5 text-foreground">{label}</h2>
+          <h2 className="cds-kpi-label mt-1.5 inline-flex items-center gap-1 text-foreground">
+            {label}
+            {info ? <MetricInfoTooltip label={label} content={info} /> : null}
+          </h2>
           <p className="cds-supporting-text mt-0.5 leading-4 text-muted-foreground">
             {detail}
           </p>
@@ -619,6 +624,7 @@ export default function CustomerFeedbackDashboard() {
                 }
                 icon={TrendingUp}
                 tone="violet"
+                info="Feedback submissions divided by completed orders for this period."
               />
             </div>
 

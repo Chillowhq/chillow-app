@@ -38,14 +38,14 @@ vi.mock("sonner", () => ({
   },
 }))
 
-const customBranding = {
+const customBranding: Record<string, any> = {
   enabled: true,
   logoUrl: "https://images.example/logo.png",
   coverImageUrl: "https://images.example/cover.png",
   primaryColor: "#123456",
   secondaryColor: "#234567",
   accentColor: "#345678",
-  backgroundColor: "#456789",
+  guestAppearance: "dark" as const,
   removeQuickServeBranding: true,
 }
 
@@ -53,7 +53,7 @@ const defaultColors = {
   primaryColor: "#EA601A",
   secondaryColor: "#2B304C",
   accentColor: "#FB923C",
-  backgroundColor: "#F8F9FA",
+  guestAppearance: "light" as const,
 }
 
 class ResizeObserverMock {
@@ -143,7 +143,7 @@ describe("BrandingPage restore default colors", () => {
     expect(colorInput("Primary color hex value").value).toBe(customBranding.primaryColor)
     expect(colorInput("Secondary color hex value").value).toBe(customBranding.secondaryColor)
     expect(colorInput("Accent color hex value").value).toBe(customBranding.accentColor)
-    expect(colorInput("Background color hex value").value).toBe(customBranding.backgroundColor)
+    expect(screen.getByRole("radiogroup", { name: "Guest appearance" })).toBeTruthy()
     expect(patchMock).not.toHaveBeenCalled()
   })
 
@@ -160,14 +160,14 @@ describe("BrandingPage restore default colors", () => {
       expect(colorInput("Primary color hex value").value).toBe(defaultColors.primaryColor)
       expect(colorInput("Secondary color hex value").value).toBe(defaultColors.secondaryColor)
       expect(colorInput("Accent color hex value").value).toBe(defaultColors.accentColor)
-      expect(colorInput("Background color hex value").value).toBe(defaultColors.backgroundColor)
+      expect(screen.getByRole("radiogroup", { name: "Guest appearance" })).toBeTruthy()
     })
 
     const preview = document.querySelector(".customer-menu-theme") as HTMLDivElement
     expect(preview.style.getPropertyValue("--brand-primary")).toBe(defaultColors.primaryColor)
     expect(preview.style.getPropertyValue("--brand-secondary")).toBe(defaultColors.secondaryColor)
     expect(preview.style.getPropertyValue("--brand-accent")).toBe(defaultColors.accentColor)
-    expect(preview.style.getPropertyValue("--brand-background")).toBe(defaultColors.backgroundColor)
+    expect(preview.getAttribute("data-guest-appearance")).toBe("light")
     expect(screen.getByAltText("Current business logo").getAttribute("src")).toBe(customBranding.logoUrl)
     expect(screen.getByAltText("Current storefront cover image").getAttribute("src")).toBe(customBranding.coverImageUrl)
     expect(screen.getByRole("switch", { name: "Enable custom branding" }).getAttribute("aria-checked")).toBe("true")
@@ -177,10 +177,7 @@ describe("BrandingPage restore default colors", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }))
 
     await waitFor(() => {
-      expect(patchMock).toHaveBeenCalledWith("/owner/branding", {
-        ...customBranding,
-        ...defaultColors,
-      })
+      expect(patchMock).toHaveBeenCalledWith("/owner/branding", { ...customBranding, ...defaultColors })
     })
     expect(toastSuccessMock).toHaveBeenCalledWith("Branding saved successfully!")
   })
@@ -193,7 +190,7 @@ describe("BrandingPage restore default colors", () => {
     expect(colorInput("Primary color hex value").value).toBe(defaultColors.primaryColor)
     expect(colorInput("Secondary color hex value").value).toBe(defaultColors.secondaryColor)
     expect(colorInput("Accent color hex value").value).toBe(defaultColors.accentColor)
-    expect(colorInput("Background color hex value").value).toBe(defaultColors.backgroundColor)
+    expect(screen.getByRole("radiogroup", { name: "Guest appearance" })).toBeTruthy()
   })
 
   it("keeps the restore action and Save Changes unavailable without advanced branding", async () => {

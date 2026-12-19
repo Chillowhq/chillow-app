@@ -103,6 +103,33 @@
   --cds-shadow-popover: 0 12px 32px rgb(0 0 0 / 0.32);
 }
 
+/* CDS Guest appearance is scoped to customer surfaces so owner/staff themes stay independent. */
+.customer-menu-theme[data-guest-appearance="dark"],
+body[data-guest-appearance="dark"] {
+  --background: oklch(0.16 0.02 60);
+  --foreground: oklch(0.96 0.005 70);
+  --card: oklch(0.21 0.02 60);
+  --card-foreground: oklch(0.96 0.005 70);
+  --popover: oklch(0.22 0.02 60);
+  --popover-foreground: oklch(0.96 0.005 70);
+  --secondary: oklch(0.27 0.02 60);
+  --secondary-foreground: oklch(0.96 0.005 70);
+  --muted: oklch(0.28 0.02 60);
+  --muted-foreground: oklch(0.72 0.02 70);
+  --border: oklch(0.32 0.02 60);
+  --input: oklch(0.24 0.02 60);
+  --hover: oklch(0.29 0.02 60);
+  --active: oklch(0.34 0.025 60);
+  --disabled: oklch(0.3 0.015 60);
+  --disabled-foreground: oklch(0.62 0.015 70);
+  --selected: oklch(0.32 0.06 48);
+  --selected-foreground: oklch(0.96 0.01 70);
+  --success-foreground: oklch(0.14 0.03 150);
+  --warning-foreground: oklch(0.18 0.04 75);
+  --info-foreground: oklch(0.14 0.03 245);
+  color-scheme: dark;
+}
+
 @theme inline {
   --font-sans: var(--font-product-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback";

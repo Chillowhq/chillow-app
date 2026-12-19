@@ -234,6 +234,10 @@ export default function GuestWaitstaffRequestCard({
     }
   }
 
+  const handleRescan = () => {
+    router.push("/scan")
+  }
+
   const handleSubmit = async () => {
     if (sessionExpired) {
       setSheetOpen(false)
@@ -262,12 +266,19 @@ export default function GuestWaitstaffRequestCard({
           paddingRight: "max(1rem, env(safe-area-inset-right))",
         }}
       >
-        <button
-          type="button"
+        <div
           data-testid="guest-waitstaff-request-card"
           data-state={displayState}
           onClick={handleCardAction}
-          disabled={!isActionable || isSubmitting}
+          onKeyDown={(event) => {
+            if ((event.key === "Enter" || event.key === " ") && isActionable && !isSubmitting) {
+              event.preventDefault()
+              handleCardAction()
+            }
+          }}
+          role={isActionable ? "button" : undefined}
+          tabIndex={isActionable ? 0 : undefined}
+          aria-disabled={!isActionable || isSubmitting ? true : undefined}
           className={`group flex min-h-16 w-full items-center gap-2.5 rounded-2xl border px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-65 sm:mx-auto sm:max-w-4xl sm:gap-3 sm:px-5 motion-reduce:transform-none motion-reduce:transition-none ${styles.card} ${
             isActionable
               ? "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
@@ -286,6 +297,15 @@ export default function GuestWaitstaffRequestCard({
             <span className="mt-0.5 block text-xs font-medium leading-relaxed opacity-80 sm:text-sm">
               {copy.message}
             </span>
+            {sessionExpired && (
+              <button
+                type="button"
+                onClick={handleRescan}
+                className="mt-2 inline-flex min-h-9 items-center rounded-full bg-[var(--brand-primary,#EA601A)] px-3.5 text-xs font-black text-[var(--brand-text-on-brand,white)] shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#EA601A)] focus-visible:ring-offset-2 motion-reduce:transition-none"
+              >
+                {t("checkout.rescanQr")}
+              </button>
+            )}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {showCountdown && countdownProgress !== null && (
@@ -302,7 +322,7 @@ export default function GuestWaitstaffRequestCard({
               />
             )}
           </span>
-        </button>
+        </div>
       </section>
 
       <GuestWaitstaffRequestSheet

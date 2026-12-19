@@ -10,6 +10,20 @@ CDS is the shared visual and interaction language for Chillow. It is a foundatio
 - Make responsive behavior, keyboard access, focus visibility, and reduced motion defaults.
 - Use progressive disclosure for dense operational information.
 
+### Information tooltips / progressive disclosure
+
+Use the shared `MetricInfoTooltip` beside a KPI label only when a metric has a non-obvious calculation, inclusion/exclusion rule, or Chillow-specific meaning. Keep obvious metrics such as Orders, Customers, Reservations, Staff, Total Feedback, and Active Orders simple. Do not hide errors, warnings, action-required information, empty-state guidance, setup instructions, permission restrictions, or operational alerts in a tooltip. Tooltip copy should be one concise sentence and work with keyboard focus and touch as well as hover.
+
+The governing rule is: visible text communicates current state, context, or an
+available action; tooltips provide definitions, calculations, or concise
+clarification on demand. Do not remove useful interpretation such as how a
+table is ranked, and do not use tooltips for empty states or operational
+guidance.
+
+Metric cards show the value and actionable business context. Definitions,
+calculations, and eligibility rules belong in optional tooltips; obvious
+metrics do not need explanatory text or an information icon.
+
 ## Foundations
 
 The active source of truth is `app/globals.css`, with Tailwind v4 mappings in its `@theme` block. `Plus Jakarta Sans` is loaded by `app/layout.tsx` as `--font-product-sans` and is the product font.
@@ -100,3 +114,9 @@ Practical safeguards:
 - Run TypeScript, lint, focused owner tests, and the production build before merging.
 - Treat lint warnings as a separate backlog; do not hide them or weaken rules for CDS adoption.
 - Do not modify Analytics or non-owner surfaces as part of owner portal migration.
+
+## CDS Guest theming
+
+Guest appearance is an application-level Light/Dark preference. Merchants control identity through Primary, Secondary, Accent, logos, and imagery; Chillow controls structural backgrounds, foregrounds, cards, borders, forms, navigation surfaces, overlays, and neutral states. Merchant `backgroundColor` remains a deprecated compatibility field and must not drive guest structural surfaces. Existing records default safely to Light, while `guestAppearance` persists as `light` or `dark`.
+
+Guest components should consume semantic CDS tokens (`--background`, `--foreground`, `--card`, `--border`, and related tokens) rather than adding component-local dark-mode colors or reintroducing merchant-controlled structural backgrounds. The merchant Primary contrast resolver remains responsible for readable text and icons on branded controls in both appearances.

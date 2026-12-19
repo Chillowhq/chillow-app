@@ -40,6 +40,11 @@ export function SharedAnalyticsSummary({
           currency,
         )}
         label={hasRefunds ? "Net Retained" : "Paid Revenue"}
+        info={
+          hasRefunds
+            ? "Gross paid revenue less recorded refunds for the selected period."
+            : "Gross revenue from paid transactions across enabled modules for the selected period."
+        }
         meta={
           hasRefunds ? (
             <div className="text-xs font-semibold text-muted-foreground">
@@ -82,6 +87,7 @@ export function SharedAnalyticsSummary({
           currency,
         )}
         label="Average Transaction Value"
+        info="Paid revenue divided by the number of paid transactions in the selected period."
       />
     </div>
   )

@@ -1480,7 +1480,7 @@ export default function MenuPage() {
           }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="min-w-0 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {itemToDelete?.inventory?.trackingState === "canonical_simple"
@@ -1533,7 +1533,7 @@ export default function MenuPage() {
             <p role="alert" className="text-sm font-medium text-destructive">{deletionPreviewError}</p>
           )}
 
-          <AlertDialogFooter>
+          <AlertDialogFooter className="min-w-0 sm:flex-wrap">
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             {itemToDelete?.inventory?.trackingState === "canonical_simple" ? (
               <>
@@ -1542,6 +1542,7 @@ export default function MenuPage() {
                   variant="outline"
                   disabled={isDeleting}
                   onClick={() => itemToDelete && void handleDeleteConfirm(itemToDelete)}
+                  className="min-w-0 flex-1 whitespace-normal"
                 >
                   {isDeleting ? "Removing…" : "Remove from Menu only"}
                 </Button>
@@ -1551,6 +1552,7 @@ export default function MenuPage() {
                     variant="destructive"
                     disabled={isDeleting}
                     onClick={() => itemToDelete && void handleDeleteConfirm(itemToDelete, true)}
+                      className="min-w-0 flex-1 whitespace-normal"
                   >
                     {isDeleting ? "Removing…" : "Remove from Menu and Inventory"}
                   </Button>

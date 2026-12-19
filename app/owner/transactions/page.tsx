@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner"
 
 import ReceiptModal from "@/components/receipt-modal"
+import { MetricInfoTooltip } from "@/components/shared/MetricInfoTooltip"
 import {
   DateRangeSelector,
   STANDARD_DATE_RANGE_OPTIONS,
@@ -946,6 +947,7 @@ export default function TransactionsPage() {
         ) : (
           <>
             <section aria-label="Financial summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {/** Financial definitions stay available on demand without adding permanent card copy. */}
               {[
                 {
                   label: "Gross Revenue",
@@ -986,8 +988,18 @@ export default function TransactionsPage() {
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                       <p className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         {card.label}
+                         <MetricInfoTooltip
+                           label={card.label}
+                           content={card.label === "Gross Revenue"
+                             ? "Total revenue before Chillow fees. Tips are excluded."
+                             : card.label === "Chillow Fees"
+                               ? "Platform fees charged on eligible transactions during this period."
+                               : card.label === "Net Revenue"
+                                 ? "Gross revenue remaining after Chillow fees. Tips are excluded."
+                                 : "Tips collected separately for staff and excluded from business revenue."}
+                         />
                       </p>
                       {isLoading ? (
                         <Skeleton className="mt-2 h-8 w-28" />
@@ -996,9 +1008,6 @@ export default function TransactionsPage() {
                           {formatPrice(card.value, summaryCurrency)}
                         </p>
                       )}
-                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                        {card.copy}
-                      </p>
                     </div>
                   </article>
                 )

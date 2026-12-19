@@ -17,6 +17,7 @@ import {
   getReservationNights as nightsBetween,
 } from "@/lib/reservation-date";
 import { getServicePointTerm } from "@/contexts/BusinessContext";
+import { GuestThemeScope } from "@/components/providers/guest-theme-scope";
 
 const servicePointTerm = getServicePointTerm();
 
@@ -227,6 +228,7 @@ export default function ReservationPayPage() {
   // ── Main payment screen ───────────────────────────────────────────────────
 
   return (
+    <GuestThemeScope branding={business?.branding}>
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -345,5 +347,6 @@ export default function ReservationPayPage() {
         </p>
       </motion.div>
     </div>
+    </GuestThemeScope>
   );
 }

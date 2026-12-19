@@ -32,3 +32,16 @@ export function readServicePointQrCapability(hash: string) {
   return capability || null
 }
 
+/** Returns a safe same-origin bootstrap path, or null for unsupported QR contents. */
+export function getValidatedQrBootstrapPath(decodedText: string, origin: string) {
+  try {
+    const url = new URL(decodedText, origin)
+    if (url.origin !== origin) return null
+    if (!/^\/q\/[^/]+\/[^/]+$/.test(url.pathname)) return null
+    if (!readServicePointQrCapability(url.hash)) return null
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return null
+  }
+}
+

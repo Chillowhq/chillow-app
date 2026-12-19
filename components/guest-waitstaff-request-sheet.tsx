@@ -7,18 +7,12 @@ import {
   Receipt,
   type LucideIcon,
 } from "lucide-react"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { SheetHeader } from "@/components/ui/sheet"
+import { GuestSheet } from "@/components/guest/overlays/GuestSheet"
 import {
   MENU_WAITSTAFF_REQUEST_REASONS,
   type WaitstaffRequestReasonId,
 } from "@/lib/waitstaff-request-reasons"
-import { useCustomerTheme } from "@/components/providers/customer-theme-provider"
 import { useGuestLanguage } from "@/components/providers/guest-language-provider"
 
 type GuestWaitstaffRequestSheetProps = {
@@ -58,15 +52,15 @@ export default function GuestWaitstaffRequestSheet({
   onSubmit,
   isSubmitting,
 }: GuestWaitstaffRequestSheetProps) {
-  const { themeVars } = useCustomerTheme()
   const { t } = useGuestLanguage()
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        style={themeVars}
-        className="mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[2rem] border-border bg-background p-0 shadow-2xl sm:max-w-xl motion-reduce:transition-none"
+    <GuestSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("waitstaff.requestWaitstaff")}
+      description={servicePointLabel}
+      contentClassName="mx-auto max-h-[88dvh] w-full overflow-y-auto rounded-t-[2rem] border-border bg-background p-0 shadow-2xl sm:max-w-xl"
       >
         <div
           className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:px-7"
@@ -78,16 +72,16 @@ export default function GuestWaitstaffRequestSheet({
           />
 
           <SheetHeader className="space-y-2 p-0 text-left">
-            <SheetTitle className="text-2xl font-black tracking-tight text-foreground">
+            <h2 className="text-2xl font-black tracking-tight text-foreground">
               {t("waitstaff.requestWaitstaff")}
-            </SheetTitle>
-            <SheetDescription className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            </h2>
+            <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full bg-[var(--brand-primary,#EA601A)]"
               />
               {servicePointLabel}
-            </SheetDescription>
+            </p>
           </SheetHeader>
 
           <fieldset className="mt-7 space-y-3">
@@ -162,7 +156,6 @@ export default function GuestWaitstaffRequestSheet({
             )}
           </button>
         </div>
-      </SheetContent>
-    </Sheet>
+    </GuestSheet>
   )
 }

@@ -117,6 +117,7 @@ export function HotelLifecycleAnalytics({
               : `${lifecycle.cancellations.cancelledBookingCohortRatePercent.toFixed(1)}%`
           }
           label="Cancelled Booking Cohort"
+          info="Cancelled bookings divided by eligible bookings in the selected period."
         />
         <AnalyticsMetricCard
           icon={<Percent className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />}
@@ -127,6 +128,7 @@ export function HotelLifecycleAnalytics({
               : `${lifecycle.checkouts.completionRatePercent.toFixed(1)}%`
           }
           label="Scheduled Checkout Completion"
+          info="Scheduled checkouts completed divided by scheduled checkouts in the selected period."
         />
       </div>
 

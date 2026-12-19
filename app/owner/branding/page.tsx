@@ -39,6 +39,7 @@ import { classifyFormApiError, type FormApiError } from "@/lib/forms/api-error"
 import { toast } from "sonner"
 import ManagePlanModal from "@/components/owner/billing/ManagePlanModal"
 import { formatPrice } from "@/lib/localization"
+import { resolveGuestBrandForeground } from "@/lib/guest-branding-colors"
 import {
   brandingFormSchema,
   getBrandingFormDefaultValues,
@@ -130,7 +131,7 @@ function CustomerMenuPreviewSkeleton({ hasError }: { hasError: boolean }) {
 
 type BrandingColorFieldProps = {
   control: Control<BrandingFormValues>
-  name: "primaryColor" | "secondaryColor" | "accentColor" | "backgroundColor"
+  name: "primaryColor" | "secondaryColor" | "accentColor"
   label: string
   pickerLabel: string
   inputLabel: string
@@ -285,7 +286,7 @@ export default function BrandingPage() {
     setValue("primaryColor", defaultColors.primaryColor, restoreOptions)
     setValue("secondaryColor", defaultColors.secondaryColor, restoreOptions)
     setValue("accentColor", defaultColors.accentColor, restoreOptions)
-    setValue("backgroundColor", defaultColors.backgroundColor, restoreOptions)
+    setValue("guestAppearance", defaultColors.guestAppearance, restoreOptions)
     setRestoreDefaultsOpen(false)
   }
 
@@ -563,16 +564,35 @@ export default function BrandingPage() {
                     description="Used for subtle highlights and secondary elements."
                     error={errors.accentColor?.message}
                   />
-                  <BrandingColorField
-                    control={control}
-                    name="backgroundColor"
-                    label="Background Color"
-                    pickerLabel="Choose background color"
-                    inputLabel="Background color hex value"
-                    description="Main background color across your guest-facing experience."
-                    error={errors.backgroundColor?.message}
-                  />
                 </div>
+              </div>
+
+              <div className="space-y-4 border-t border-border pt-5">
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">Guest Appearance</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">Choose the light or dark interface guests see. Your brand colors stay the same.</p>
+                </div>
+                <Controller
+                  control={control}
+                  name="guestAppearance"
+                  render={({ field }) => (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Guest appearance">
+                      {(["light", "dark"] as const).map((appearance) => {
+                        const selected = field.value === appearance
+                        return (
+                          <button key={appearance} type="button" role="radio" aria-checked={selected} onClick={() => field.onChange(appearance)} className={`rounded-2xl border p-4 text-left transition ${selected ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
+                            <span className={`mb-3 block h-16 rounded-xl ${appearance === "dark" ? "bg-slate-900" : "bg-white"} border border-border p-3`}>
+                              <span className={`block h-2 w-1/2 rounded ${appearance === "dark" ? "bg-slate-500" : "bg-slate-300"}`} />
+                              <span className={`mt-2 block h-6 rounded ${appearance === "dark" ? "bg-slate-700" : "bg-slate-100"}`} />
+                            </span>
+                            <span className="block text-sm font-bold text-foreground">{appearance === "dark" ? "Dark" : "Light"}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">{appearance === "dark" ? "Dark surfaces with light text." : "Bright surfaces with dark text."}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                />
               </div>
 
               {/* Remove Chillow Branding */}
@@ -618,7 +638,7 @@ export default function BrandingPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Restore Chillow default colors?</AlertDialogTitle>
             <AlertDialogDescription>
-              This restores your primary, secondary, accent, and background colors. Your logo, storefront cover, custom-branding settings, and all other preferences stay unchanged. Save Changes to apply the restored colors.
+              This restores your primary, secondary, and accent colors and returns Guest Appearance to Light. Your logo, storefront cover, custom-branding settings, and other preferences stay unchanged.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -637,27 +657,27 @@ export default function BrandingPage() {
 
 function CustomerMenuPreview({ branding, preview }: { branding: any; preview: BrandingPreview }) {
   const useBranding = branding.enabled
+  const primary = branding.primaryColor || '#EA601A'
   
   const themeVars = useBranding ? {
-    '--brand-primary': branding.primaryColor || '#EA601A',
+    '--brand-primary': primary,
     '--brand-secondary': branding.secondaryColor || '#2B304C',
     '--brand-accent': branding.accentColor || '#FB923C',
-    '--brand-background': branding.backgroundColor || '#F8F9FA',
-    '--brand-gradient-from': branding.primaryColor || '#EA601A',
+    '--brand-gradient-from': primary,
     '--brand-gradient-to': branding.accentColor || '#ff8c42',
-    '--brand-text-on-brand': '#FFFFFF',
+    '--brand-text-on-brand': resolveGuestBrandForeground(primary),
     '--brand-muted-bg': `${branding.primaryColor || '#EA601A'}15`,
     '--brand-ring': `${branding.primaryColor || '#EA601A'}33`,
-    '--brand-shadow': `${branding.primaryColor || '#EA601A'}33`,
+    '--brand-shadow': `${primary}33`,
   } as React.CSSProperties : {}
 
   return (
-    <div className="bg-card rounded-[2rem] border-[8px] border-secondary/50 shadow-2xl overflow-hidden flex flex-col h-[700px] relative customer-menu-theme" style={themeVars}>
+    <div data-guest-appearance={branding.guestAppearance === "dark" ? "dark" : "light"} className="bg-card rounded-[2rem] border-[8px] border-secondary/50 shadow-2xl overflow-hidden flex flex-col h-[700px] relative customer-menu-theme" style={themeVars}>
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-secondary/50 rounded-b-xl z-20"></div>
       
       <div 
         className="flex-1 overflow-y-auto relative pb-20"
-        style={{ backgroundColor: 'var(--brand-background, hsl(var(--background)))' }}
+        style={{ backgroundColor: 'var(--background)' }}
       >
         <CustomerHeader 
           useBranding={useBranding}

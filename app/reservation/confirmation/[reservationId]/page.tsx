@@ -9,6 +9,7 @@ import apiClient from "@/lib/axios-config";
 import HotelPricingBreakdown from "@/components/reservations/hotel/HotelPricingBreakdown";
 import { formatLongReservationDate as formatDate } from "@/lib/reservation-date";
 import { getServicePointTerm } from "@/contexts/BusinessContext";
+import { GuestThemeScope } from "@/components/providers/guest-theme-scope";
 
 
 const servicePointTerm = getServicePointTerm();
@@ -153,6 +154,7 @@ export default function ReservationConfirmationPage() {
   }
 
   return (
+    <GuestThemeScope branding={business?.branding}>
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <motion.div
         initial={{ scale: 0.85, opacity: 0 }}
@@ -251,5 +253,6 @@ export default function ReservationConfirmationPage() {
         </motion.div>
       </motion.div>
     </div>
+    </GuestThemeScope>
   );
 }

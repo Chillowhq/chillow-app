@@ -21,9 +21,9 @@ export function AnalyticsRefreshControl({
 }: AnalyticsRefreshControlProps) {
   return (
     <div className="flex shrink-0 items-center gap-2">
-      <div className="min-w-14 text-right" aria-live="polite">
+      <div className="min-w-[4.5rem] text-right" aria-live="polite">
         <p className="text-[10px] text-muted-foreground">Updated</p>
-        <p className="font-mono text-xs text-foreground">
+        <p className="font-mono text-xs tabular-nums text-foreground">
           {lastUpdated ? formatTime(lastUpdated, timezone) : "—"}
         </p>
       </div>
@@ -34,13 +34,18 @@ export function AnalyticsRefreshControl({
         onClick={onRefresh}
         disabled={refreshing}
         aria-label={`Refresh ${label}`}
+        aria-busy={refreshing}
+        className="min-w-[6.25rem] justify-center"
       >
         <RefreshCw
           className={refreshing ? "animate-spin" : undefined}
           aria-hidden="true"
         />
-        {refreshing ? "Refreshing" : "Refresh"}
+        Refresh
       </Button>
+      <span className="sr-only" aria-live="polite">
+        {refreshing ? "Refreshing analytics" : ""}
+      </span>
     </div>
   )
 }

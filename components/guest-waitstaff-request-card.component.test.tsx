@@ -69,7 +69,8 @@ describe("GuestWaitstaffRequestCard session validity", () => {
     renderCard()
 
     const card = screen.getByTestId("guest-waitstaff-request-card")
-    expect((card as HTMLButtonElement).disabled).toBe(false)
+    expect(card.getAttribute("role")).toBe("button")
+    expect(card.getAttribute("aria-disabled")).toBeNull()
     expect(screen.getByText("Get assistance at Table 7.")).toBeTruthy()
 
     await user.click(card)
@@ -83,7 +84,8 @@ describe("GuestWaitstaffRequestCard session validity", () => {
 
     const card = screen.getByTestId("guest-waitstaff-request-card")
     expect(card.getAttribute("data-state")).toBe("expired")
-    expect((card as HTMLButtonElement).disabled).toBe(true)
+    expect(card.getAttribute("role")).toBeNull()
+    expect(screen.getByRole("button", { name: "Rescan QR code" })).toBeTruthy()
     expect(screen.getByText("Request waitstaff")).toBeTruthy()
     expect(screen.getByText("Your table session has expired. Please rescan the QR code.")).toBeTruthy()
 
@@ -92,7 +94,8 @@ describe("GuestWaitstaffRequestCard session validity", () => {
     await user.keyboard("{Enter}")
     expect(screen.getByTestId("waitstaff-request-sheet").getAttribute("data-open")).toBe("false")
     expect(mocks.submitRequest).not.toHaveBeenCalled()
-    expect(mocks.push).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Rescan QR code" }))
+    expect(mocks.push).toHaveBeenCalledWith("/scan")
   })
 
   it("does not mislabel the initial session check as expiry", () => {
@@ -101,7 +104,7 @@ describe("GuestWaitstaffRequestCard session validity", () => {
 
     const card = screen.getByTestId("guest-waitstaff-request-card")
     expect(card.getAttribute("data-state")).toBe("recovering")
-    expect((card as HTMLButtonElement).disabled).toBe(true)
+    expect(card.getAttribute("aria-disabled")).toBe("true")
     expect(screen.getByText("Please wait a moment.")).toBeTruthy()
     expect(screen.queryByText("Your table session has expired. Please rescan the QR code.")).toBeNull()
   })
@@ -118,7 +121,7 @@ describe("GuestWaitstaffRequestCard session validity", () => {
         <GuestWaitstaffRequestCard servicePointId="sp-a" servicePointLabel="Table 7" />
       </GuestLanguageProvider>,
     )
-    expect((screen.getByTestId("guest-waitstaff-request-card") as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId("guest-waitstaff-request-card").getAttribute("aria-disabled")).toBe("true")
     expect(screen.getByTestId("waitstaff-request-sheet").getAttribute("data-open")).toBe("false")
 
     setRealtime("valid")
@@ -127,6 +130,6 @@ describe("GuestWaitstaffRequestCard session validity", () => {
         <GuestWaitstaffRequestCard servicePointId="sp-a" servicePointLabel="Table 7" />
       </GuestLanguageProvider>,
     )
-    expect((screen.getByTestId("guest-waitstaff-request-card") as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByTestId("guest-waitstaff-request-card").getAttribute("role")).toBe("button")
   })
 })

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { GuestPublicConfigProvider, usePublicBusinessConfig } from "./guest-public-config-provider"
 import { CustomerRouteSkeleton } from "@/components/customer-loading-skeletons"
 import { resolveGuestBrandForeground } from "@/lib/guest-branding-colors"
+import { GuestThemeScope } from "./guest-theme-scope"
 
 export const CustomerThemeContext = React.createContext<{
   branding: any
@@ -30,6 +31,9 @@ function CustomerTheme({ children }: { children: ReactNode }) {
   const { data, loading: isLoading } = usePublicBusinessConfig()
   const useBranding = Boolean(data?.brandingAccess?.canUseBranding && data?.branding?.enabled)
   const branding = useBranding ? data.branding : null
+  // Appearance is an independent structural preference. Do not discard it
+  // when custom merchant colours are disabled.
+  const guestAppearance = data?.branding?.guestAppearance === "dark" ? "dark" : "light"
 
   // Compute CSS Variables
   const themeVars = useMemo(() => {
@@ -44,7 +48,6 @@ function CustomerTheme({ children }: { children: ReactNode }) {
       '--brand-primary': primary,
       '--brand-secondary': branding.secondaryColor || '#2B304C',
       '--brand-accent': branding.accentColor || '#FB923C',
-      '--brand-background': branding.backgroundColor || '#F8F9FA',
       '--brand-gradient-from': branding.primaryColor || '#EA601A',
       '--brand-gradient-to': branding.accentColor || '#ff8c42',
       '--brand-text-on-brand': brandForeground,
@@ -64,9 +67,9 @@ function CustomerTheme({ children }: { children: ReactNode }) {
   // Wrap the children in the theme provider
   return (
     <CustomerThemeContext.Provider value={{ branding, useBranding, themeVars }}>
-      <div className={useBranding ? "customer-menu-theme" : ""} style={themeVars}>
+      <GuestThemeScope branding={branding ? { ...branding, guestAppearance } : { guestAppearance }} themeVars={themeVars}>
         {children}
-      </div>
+      </GuestThemeScope>
     </CustomerThemeContext.Provider>
   )
 }

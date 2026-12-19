@@ -3,13 +3,7 @@
 import { useState, useEffect, type CSSProperties } from "react"
 import { Plus, Minus, X } from "lucide-react"
 import Image from "next/image"
-import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-    SheetDescription,
-} from "@/components/ui/sheet"
+import { GuestSheet } from "@/components/guest/overlays/GuestSheet"
 import { Button } from "@/components/ui/button"
 import { useCartStore } from "@/store/cart-store"
 import type { MenuItem } from "@/app/owner/menu/page"
@@ -78,22 +72,19 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
     const isInCart = !!cartItem
 
     return (
-        <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <SheetContent
-                side="bottom"
-                className="rounded-t-[32px] p-0 flex flex-col border-none sm:max-w-lg sm:mx-auto shadow-2xl focus:outline-none"
-                style={{
+        <GuestSheet
+            open={isOpen}
+            onOpenChange={(open) => !open && onClose()}
+            title={item.name}
+            description={display.description}
+            showCloseButton={false}
+            contentClassName="rounded-t-[32px] p-0 flex flex-col border-none sm:max-w-lg sm:mx-auto shadow-2xl focus:outline-none"
+            contentStyle={{
                     maxHeight: "85dvh",
                     // Fallback for browsers that don't support dvh
                     "--sheet-max-h": "85svh",
-                } as CSSProperties}
-            >
-                {/* Visually hidden accessibility header */}
-                <SheetHeader className="sr-only">
-                    <SheetTitle translate="no">{item.name}</SheetTitle>
-                    <SheetDescription lang={display.descriptionLang}>{display.description}</SheetDescription>
-                </SheetHeader>
-
+            } as CSSProperties}
+        >
                 {/* ── Fixed Image Section ── */}
                 <div className="relative w-full h-64 sm:h-80 shrink-0">
                     <Image
@@ -209,8 +200,7 @@ export default function ItemDetailSheet({ item, isOpen, onClose, currency = "USD
                         </Button>
                     </div>
                 </div>
-            </SheetContent>
-        </Sheet>
+        </GuestSheet>
     )
 }
 

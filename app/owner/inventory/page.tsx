@@ -281,7 +281,7 @@ export default function InventoryOverviewPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="flex items-center justify-between gap-2 px-4 text-sm text-muted-foreground">
-                    <span>{card.description}</span>
+                     <span>{card.description}</span>
                     <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </CardContent>
                 </Card>

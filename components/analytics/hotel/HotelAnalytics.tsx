@@ -164,12 +164,14 @@ export function HotelAnalytics({
           iconClassName="bg-emerald-100 dark:bg-emerald-950/50"
           value={formatCents(data.overview.averageBookingValueCents, currency)}
           label="Average Booking Value"
+          info="Paid booking revenue divided by the number of paid bookings in the selected period."
         />
         <AnalyticsMetricCard
           icon={<Moon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />}
           iconClassName="bg-indigo-100 dark:bg-indigo-950/50"
           value={`${data.overview.averageLengthOfStayNights.toFixed(1)} nights`}
           label="Average Length of Stay"
+          info="Average total nights across stays represented in the selected period."
         />
         <AnalyticsMetricCard
           icon={<DoorOpen className="h-5 w-5 text-purple-600 dark:text-purple-400" />}
@@ -209,6 +211,7 @@ export function HotelAnalytics({
               : `${occupancy.occupancyRatePercent.toFixed(1)}%`
           }
           label="Current-inventory Occupancy"
+          info="Occupied room nights divided by available room nights for the selected period."
         />
       </div>
 

@@ -239,7 +239,7 @@ function TableMenuContent({
     >
       <main
         className={`min-h-screen overflow-x-hidden ${itemCount > 0 ? "pb-36" : "pb-24"}`}
-        style={{ backgroundColor: "var(--brand-background, var(--background))" }}
+        style={{ backgroundColor: "var(--background)" }}
       >
         {!isSavedView && !isQrOrderingDisabled && (
           <FeaturedSwiper
