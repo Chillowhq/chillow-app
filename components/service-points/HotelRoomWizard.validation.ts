@@ -7,7 +7,6 @@ export const hotelRoomWizardSchema = z.object({
     .refine((value) => value.trim().length <= 80, "Room label must not exceed 80 characters"),
   code: z
     .string()
-    .refine((value) => Boolean(value.trim()), "Room number or code is required")
     .refine((value) => value.trim().length <= 20, "Room code must not exceed 20 characters"),
   pricePerNight: z
     .string()

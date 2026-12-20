@@ -254,14 +254,13 @@ export function HotelRoomWizard({
                   )}
                 </Field>
                 <div className="space-y-2">
-                  <Field id="new-room-code" label="Room number / code" required error={errors.code?.message}>
+                  <Field id="new-room-code" label="Room number / code" error={errors.code?.message}>
                     {(controlProps) => (
                       <Input
                         {...register("code", { onChange: () => setFormError("") })}
                         {...controlProps}
                         maxLength={20}
                         placeholder="e.g. 401 or VILLA-A"
-                        required
                       />
                     )}
                   </Field>
@@ -320,7 +319,7 @@ export function HotelRoomWizard({
                 <section className="overflow-hidden rounded-2xl border border-border">
                   {selectedRoomType?.images?.[0] ? <img src={selectedRoomType.images[0]} alt="" className="h-44 w-full object-cover" /> : <div className="flex h-32 items-center justify-center bg-muted text-muted-foreground"><DoorOpen className="size-10" /></div>}
                   <div className="space-y-4 p-4">
-                    <div><p className="text-xl font-black">{label.trim()}</p><p className="text-sm font-semibold text-primary">{roomTypeName}</p><p className="text-xs text-muted-foreground">Code {code.trim()}</p></div>
+                     <div><p className="text-xl font-black">{label.trim()}</p><p className="text-sm font-semibold text-primary">{roomTypeName}</p>{code.trim() ? <p className="text-xs text-muted-foreground">Code {code.trim()}</p> : null}</div>
                     <dl className="grid grid-cols-2 gap-3 text-sm"><div className="rounded-xl bg-muted/40 p-3"><dt className="text-xs text-muted-foreground">Guests</dt><dd className="mt-1 flex items-center gap-2 font-bold"><Users className="size-4" />Up to {maxGuests || selectedRoomType?.maxGuests}</dd></div><div className="rounded-xl bg-muted/40 p-3"><dt className="text-xs text-muted-foreground">Beds</dt><dd className="mt-1 flex items-center gap-2 font-bold"><BedDouble className="size-4" />{bedSummary(selectedRoomType)}</dd></div><div className="rounded-xl bg-muted/40 p-3"><dt className="text-xs text-muted-foreground">Price</dt><dd className="mt-1 font-bold">€{Number(pricePerNight || 0).toFixed(2)} / night</dd></div><div className="rounded-xl bg-muted/40 p-3"><dt className="text-xs text-muted-foreground">Availability</dt><dd className="mt-1 flex items-center gap-2 font-bold"><Calendar className="size-4" />{reservable ? "Reservations On" : "Reservations Off"}</dd></div></dl>
                     <div className="flex flex-wrap gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isActive ? "bg-emerald-500/10 text-emerald-700" : "bg-muted text-muted-foreground"}`}>{isActive ? "Active" : "Inactive"}</span><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${reservable ? "bg-sky-500/10 text-sky-700" : "bg-muted text-muted-foreground"}`}>{reservable ? "Reservations On" : "Reservations Off"}</span></div>
                   </div>

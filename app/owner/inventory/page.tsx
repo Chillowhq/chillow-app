@@ -45,6 +45,7 @@ import { InventoryItemDrawer } from "@/components/owner/inventory/InventoryItemD
 import { InventoryItemFormDialog } from "@/components/owner/inventory/InventoryItemFormDialog"
 import { InventoryMovementDialog, type InventoryMovementAction } from "@/components/owner/inventory/InventoryMovementDialog"
 import { InventoryActivityList, InventoryAttentionList } from "@/components/owner/inventory/InventoryOverviewPanels"
+import { MetricInfoTooltip } from "@/components/shared/MetricInfoTooltip"
 
 type InventoryOverviewApiResponse = InventoryOverviewResponse & {
   recentMovements?: InventoryMovement[]
@@ -214,7 +215,6 @@ export default function InventoryOverviewPage() {
     {
       label: "Menu items",
       value: menuCountError ? "—" : menuCount ?? "…",
-      description: menuCountError ? "Count unavailable. Open menu items to retry." : "Items on your menu.",
       icon: UtensilsCrossed,
       tone: "bg-primary/10 text-primary",
       href: buildInventoryHref("/owner/inventory/menu-items", operationalContext, includeContext),
@@ -222,7 +222,7 @@ export default function InventoryOverviewPage() {
     {
       label: "Stock items",
       value: summary.activeItems,
-      description: "Ingredients and supplies",
+      info: "Count of active, undeleted inventory items used for ingredients and supplies.",
       icon: Boxes,
       tone: "bg-info/10 text-info",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
@@ -230,7 +230,7 @@ export default function InventoryOverviewPage() {
     {
       label: "In stock",
       value: inStockItems,
-      description: "Available after existing orders",
+      info: "Active inventory items whose available quantity is above their low-stock threshold.",
       icon: PackageCheck,
       tone: "bg-success/10 text-success",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true" }),
@@ -238,7 +238,7 @@ export default function InventoryOverviewPage() {
     {
       label: "Running low",
       value: summary.lowStockItems,
-      description: "Available stock has reached its alert level",
+      info: "Active inventory items with available quantity above zero and at or below their low-stock threshold.",
       icon: TriangleAlert,
       tone: "bg-warning/10 text-warning-foreground",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true", stockStatus: "low_stock" }),
@@ -246,7 +246,7 @@ export default function InventoryOverviewPage() {
     {
       label: "Out of stock",
       value: summary.outOfStockItems,
-      description: "No available quantity",
+      info: "Active inventory items whose available quantity is zero or below after reservations.",
       icon: PackageX,
       tone: "bg-destructive/10 text-destructive",
       href: buildInventoryHref("/owner/inventory/items", operationalContext, includeContext, { active: "true", stockStatus: "out_of_stock" }),
@@ -269,23 +269,29 @@ export default function InventoryOverviewPage() {
           {summaryCards.map((card) => {
             const Icon = card.icon
             return (
-              <Link key={card.label} href={card.href} className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Card className="h-full gap-3 py-4 transition-colors group-hover:border-primary/40">
-                  <CardHeader className="flex-row items-start justify-between space-y-0 px-4">
-                    <div>
-                      <CardDescription>{card.label}</CardDescription>
-                      <CardTitle className="cds-kpi-value mt-3">{card.value}</CardTitle>
-                    </div>
-                    <div className={`flex size-10 items-center justify-center rounded-lg ${card.tone}`}>
-                      <Icon className="size-5" aria-hidden="true" />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex items-center justify-between gap-2 px-4 text-sm text-muted-foreground">
-                     <span>{card.description}</span>
-                    <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </CardContent>
-                </Card>
-              </Link>
+              <div key={card.label} className="group relative min-w-0">
+                {card.info ? (
+                  <MetricInfoTooltip
+                    label={card.label}
+                    content={card.info}
+                    className="absolute right-3 top-3 z-20"
+                  />
+                ) : null}
+                <Link href={card.href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Card className="h-full min-h-56 gap-3 py-4 transition-colors group-hover:border-primary/40">
+                    <CardHeader className="items-center space-y-0 px-4 text-center">
+                      <div className={`flex size-10 items-center justify-center rounded-lg ${card.tone}`}>
+                        <Icon className="size-5" aria-hidden="true" />
+                      </div>
+                      <CardDescription className="mt-3 text-center">{card.label}</CardDescription>
+                      <CardTitle className="cds-kpi-value mt-1 text-center">{card.value}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex items-end justify-end px-4 text-sm text-muted-foreground">
+                      <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </CardContent>
+                  </Card>
+                </Link>
+              </div>
             )
           })}
         </div>

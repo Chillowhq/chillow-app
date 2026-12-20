@@ -17,7 +17,10 @@ test("feedback only adds a tooltip to the derived response metric", async () => 
   const feedback = await read("app/owner/feedback/page.tsx")
   assert.match(feedback, /Feedback submissions divided by completed orders for this period\./)
   assert.doesNotMatch(feedback, /info=.*Total Reviews/)
-  assert.doesNotMatch(inventory, /MetricInfoTooltip/)
+  assert.match(inventory, /MetricInfoTooltip/)
+  assert.match(inventory, /available quantity is above their low-stock threshold/)
+  assert.match(inventory, /available quantity is zero or below after reservations/)
+  assert.doesNotMatch(inventory, /<Link[^>]*>\s*<MetricInfoTooltip/)
 })
 
 test("food-service analytics keeps state visible and definitions on demand", async () => {
@@ -52,4 +55,16 @@ test("shared and lodging analytics explain calculated metrics without changing v
   assert.match(hotel, /Occupied room nights divided by available room nights/) 
   assert.match(lifecycle, /Cancelled bookings divided by eligible bookings/) 
   assert.match(lifecycle, /Scheduled checkouts completed divided by scheduled checkouts/) 
+})
+
+test("CRM metric cards explain calculated customer metrics without changing card interactions", async () => {
+  const card = await read("components/owner/OwnerMetricCard.tsx")
+  const grid = await read("components/owner/crm/CrmMetricGrid.tsx")
+  assert.match(card, /MetricInfoTooltip/)
+  assert.match(grid, /Returning customers divided by active customers/)
+  assert.match(grid, /Total visits divided by active customers/)
+  assert.match(grid, /Customer revenue divided by total visits/)
+  assert.match(grid, /current marketing consent divided by all lifetime customers/)
+  assert.doesNotMatch(grid, /info=.*Total Customers/)
+  assert.doesNotMatch(grid, /info=.*Total Visits/)
 })

@@ -27,6 +27,7 @@ import { toast } from "sonner"
 
 import ReceiptModal from "@/components/receipt-modal"
 import { MetricInfoTooltip } from "@/components/shared/MetricInfoTooltip"
+import { formatOrderReference } from "@/lib/order-reference"
 import {
   DateRangeSelector,
   STANDARD_DATE_RANGE_OPTIONS,
@@ -93,12 +94,7 @@ const EMPTY_PAGINATION: TransactionPagination = {
 }
 
 function shortTransactionReference(transaction: OwnerTransaction) {
-  const canonicalId = transaction.transactionId || transaction.orderId
-  const trailingDigits = canonicalId.match(/(\d{4})$/)?.[1]
-  if (trailingDigits) return `#${trailingDigits}`
-
-  const fallback = canonicalId.split("-").filter(Boolean).at(-1) || canonicalId
-  return `#${fallback.slice(-4).toUpperCase()}`
+  return formatOrderReference(transaction.transactionId || transaction.orderId)
 }
 
 function paymentStatusLabel(status: TransactionPaymentStatus) {

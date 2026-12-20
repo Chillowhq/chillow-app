@@ -8,7 +8,7 @@ export type ServicePoint = {
   servicePointId: string
   businessId?: string
   label: string
-  code: string
+  code?: string | null
   servicePointType?: ServicePointType
   roomType?: string | null
   roomReadiness?: {
@@ -44,7 +44,7 @@ export type StayServicePoint = ServicePoint & {
 
 export type ServicePointFormPayload = {
   label: string
-  code: string
+  code?: string | null
   capacity?: number | null
   servicePointType?: ServicePointType
   roomType?: string | null

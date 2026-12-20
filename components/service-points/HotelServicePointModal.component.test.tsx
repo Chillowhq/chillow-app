@@ -162,7 +162,6 @@ describe("HotelServicePointModal", () => {
 
     await user.click(saveButton())
 
-    expect(await screen.findByText("Room Number / Code is required.")).toBeTruthy()
     expect(screen.getByText("Room Type is required.")).toBeTruthy()
     expect(screen.getByText("Max Guests must be a positive whole number.")).toBeTruthy()
     expect(screen.getByText("Valid Price per Night is required.")).toBeTruthy()

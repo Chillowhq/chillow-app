@@ -102,12 +102,11 @@ export function RestaurantServicePointModal({
           )}
         </Field>
 
-        <Field id="restaurant-service-point-code" label="Short Code" required error={errors.code?.message}>
+        <Field id="restaurant-service-point-code" label="Short Code" error={errors.code?.message}>
           {(controlProps) => (
             <Input
               {...codeRegistration}
               {...controlProps}
-              required
               disabled={isSubmitting}
               onChange={(event) => {
                 codeRegistration.onChange(event)

@@ -12,6 +12,7 @@ import {
 } from "@/lib/customer-order-progress"
 import type { CustomerOrderProgress } from "@/lib/customer-order-progress"
 import { formatCountdown } from "@/lib/order-eta"
+import { formatOrderReference } from "@/lib/order-reference"
 import { ensureSessionId, getTableToken, isTableSessionValid, getSessionInstanceId } from "@/lib/guest-session"
 import { useEventSource } from "@/hooks/use-event-source"
 import { useFloatingWidgetPosition } from "@/hooks/use-floating-widget-position"
@@ -704,7 +705,7 @@ function CurrentVisitOrderEtaWidget() {
                     <ShoppingBag className="h-5 w-5 text-[var(--brand-primary,var(--color-primary))]" />
                   </div>
                   <div className="flex-1 min-w-0" key={order.status}>
-                    <p className="text-sm font-bold text-foreground mb-0.5 truncate animate-in fade-in duration-500">{t("common.orderId")} #{order.orderId.split("-").pop()}</p>
+                    <p className="text-sm font-bold text-foreground mb-0.5 truncate animate-in fade-in duration-500">{t("common.orderId")} {formatOrderReference(order.orderId)}</p>
                     <p className={`text-xs font-semibold truncate animate-in fade-in duration-500 ${copy.isReady ? "text-green-600" : "text-muted-foreground"}`}>{copy.title}</p>
                   </div>
                   <div className="flex flex-col items-end gap-2 shrink-0" key={order.status + "-time"}>

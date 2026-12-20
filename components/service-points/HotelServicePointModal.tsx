@@ -189,10 +189,6 @@ export function HotelServicePointModal({
       labelInputRef.current?.focus()
       return
     }
-    if (!normalizeHotelServicePointText(formValues.code)) {
-      codeInputRef.current?.focus()
-      return
-    }
     if (!normalizeHotelServicePointText(formValues.roomType)) {
       roomTypeTriggerRef.current?.focus()
       return
@@ -457,7 +453,7 @@ export function HotelServicePointModal({
               />
             )}
           </Field>
-          <Field id="code" label="Room Number / Code" required error={form.formState.errors.code?.message}>
+          <Field id="code" label="Room Number / Code" error={form.formState.errors.code?.message}>
             {(controlProps) => (
               <Input
                 {...controlProps}

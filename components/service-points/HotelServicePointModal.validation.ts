@@ -76,7 +76,9 @@ const bedConfigurationSchema = z.array(z.object({
 
 export const hotelServicePointEditSchema = z.object({
   label: requiredTrimmedString("Room Name / Label is required.", 80),
-  code: requiredTrimmedString("Room Number / Code is required.", 20),
+  code: z.string().refine((value) => normalizeHotelServicePointText(value).length <= 20, {
+    message: "Room Number / Code must not exceed 20 characters.",
+  }),
   roomType: z.string().refine((value) => normalizeHotelServicePointText(value).length > 0, {
     message: "Room Type is required.",
   }),

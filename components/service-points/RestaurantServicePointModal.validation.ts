@@ -9,7 +9,7 @@ const CAPACITY_ERROR = "Capacity must be a valid number of at least 1"
 
 export const restaurantServicePointSchema = z.object({
   label: z.string().trim().min(1, "Label is required"),
-  code: z.string().trim().min(1, "Short Code is required"),
+  code: z.string().trim().max(20, "Short Code must not exceed 20 characters"),
   capacity: z.string().refine((value) => {
     if (!value) return true
     return Number.isFinite(Number(value)) && Number.parseInt(value, 10) >= 1

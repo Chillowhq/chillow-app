@@ -1318,7 +1318,7 @@ export default function ServicePointManagementPage() {
                                 </div>
                               </TableCell>
                               <TableCell className="font-mono text-xs text-muted-foreground">
-                                {servicePoint.code || "Not set"}
+                                {servicePoint.code || ""}
                               </TableCell>
                               {isHotelDashboard && hotelView === "others" ? (
                                 <TableCell className="text-sm font-medium text-muted-foreground">
@@ -1363,7 +1363,7 @@ export default function ServicePointManagementPage() {
                                   {servicePoint.label}
                                 </h3>
                                 <p className="truncate font-mono text-xs text-muted-foreground">
-                                  {servicePoint.code || "Code not set"}
+                                  {servicePoint.code ? `Code ${servicePoint.code}` : ""}
                                 </p>
                               </div>
                             </div>

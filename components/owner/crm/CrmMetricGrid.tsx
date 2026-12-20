@@ -51,6 +51,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-emerald-100 dark:bg-emerald-950/50"
             value={overview.newCustomers.toLocaleString()}
             label="New Customers"
+            info="Customers whose first tracked visit occurred in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
                 Selected Period
@@ -63,6 +64,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-indigo-100 dark:bg-indigo-950/50"
             value={overview.returningCustomers.toLocaleString()}
             label="Returning Customers"
+            info="Customers with at least one returning visit in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 uppercase">
                 Selected Period
@@ -75,6 +77,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-amber-100 dark:bg-amber-950/50"
             value={`${overview.repeatCustomerRatePercent}%`}
             label="Repeat Customer Rate"
+            info="Returning customers divided by active customers in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 uppercase">
                 Selected Period
@@ -99,6 +102,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-teal-100 dark:bg-teal-950/50"
             value={overview.averageVisitsPerCustomer}
             label="Avg Visits / Customer"
+            info="Total visits divided by active customers in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300 uppercase">
                 Selected Period
@@ -119,6 +123,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-emerald-100 dark:bg-emerald-950/50"
             value={formatCents(overview.customerRevenueCents)}
             label="Customer Revenue"
+            info="Spend from completed orders attributed to identified customers in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 uppercase">
                 Selected Period
@@ -131,6 +136,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-cyan-100 dark:bg-cyan-950/50"
             value={formatCents(overview.averageSpendPerCustomerCents)}
             label="Avg Spend / Customer"
+            info="Customer revenue divided by active customers in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300 uppercase">
                 Selected Period
@@ -143,6 +149,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-orange-100 dark:bg-orange-950/50"
             value={formatCents(overview.averageSpendPerVisitCents)}
             label="Avg Spend / Visit"
+            info="Customer revenue divided by total visits in the selected period."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300 uppercase">
                 Selected Period
@@ -155,6 +162,7 @@ export function CrmMetricGrid({ overview, currency }: CrmMetricGridProps) {
             iconClassName="bg-green-100 dark:bg-green-950/50"
             value={`${overview.marketingConsentPercent}% (${overview.marketingConsentCount.toLocaleString()})`}
             label="Marketing Opt-In Rate"
+            info="Customers with current marketing consent divided by all lifetime customers."
             meta={
               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-secondary text-muted-foreground uppercase">
                 Lifetime
